@@ -59,7 +59,7 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
   return <section aria-label="Mağazalar finans raporu" className="panel rounded-2xl p-4 sm:p-6">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="text-base font-semibold">{isSales ? "Satış özeti" : "Finans özeti"}</h3><p className="mt-1 text-xs leading-5 text-[#929da8]">{isSales ? "Her gün kaç sipariş geldiğini takip edin." : "Mağazalarınızın gelir, gider ve kârını birlikte inceleyin."}</p></div>
-      <div className="flex flex-wrap gap-2"><button type="button" aria-haspopup="dialog" disabled={!selected.length || Boolean(profitabilityRange.error)} onClick={() => setProfitabilityOpen(true)} className="flex min-h-10 items-center gap-2 rounded-xl border border-[#3b6657] bg-[#152820] px-3 text-xs font-semibold text-[#a3e4ca] hover:bg-[#1d372b] disabled:cursor-not-allowed disabled:opacity-40"><Target size={15}/>ROAS ve kârlılık</button><button type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(!filtersOpen)} className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition ${filtersOpen || activeFilters.length ? "border-[#3b7469] bg-[#152721] text-[#79dfd2]" : "border-[#303a44] text-[#a9b4be] hover:bg-white/5"}`}><SlidersHorizontal size={15}/>Filtreler{activeFilters.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-md bg-[#2c5148] px-1 text-[11px]">{activeFilters.length}</span>}</button></div>
+      <div className="flex flex-wrap gap-2"><button type="button" aria-haspopup="dialog" disabled={!scoped.length || Boolean(profitabilityRange.error)} onClick={() => setProfitabilityOpen(true)} className="flex min-h-10 items-center gap-2 rounded-xl border border-[#3b6657] bg-[#152820] px-3 text-xs font-semibold text-[#a3e4ca] hover:bg-[#1d372b] disabled:cursor-not-allowed disabled:opacity-40"><Target size={15}/>ROAS ve kârlılık</button><button type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(!filtersOpen)} className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition ${filtersOpen || activeFilters.length ? "border-[#3b7469] bg-[#152721] text-[#79dfd2]" : "border-[#303a44] text-[#a9b4be] hover:bg-white/5"}`}><SlidersHorizontal size={15}/>Filtreler{activeFilters.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-md bg-[#2c5148] px-1 text-[11px]">{activeFilters.length}</span>}</button></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
       <ReportStoreSelect stores={stores} folders={folders} selectedIds={includedIds} onChange={(ids) => setIncluded(ids.length === stores.length ? null : ids)}/>
@@ -100,7 +100,7 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
         </ReportDetails>
       </>}
     </>}
-    {profitabilityOpen && profitabilityReports.length > 0 && <StoresProfitabilityModal reports={profitabilityReports} range={profitabilityRange} onClose={closeProfitability} onSelect={(id) => { closeProfitability(); onSelect(id); }}/>}
+    {profitabilityOpen && <StoresProfitabilityModal stores={scoped} folders={folders} selectedIds={[...selectedIds]} onSelectionChange={(ids) => setIncluded(ids.length === stores.length ? null : ids)} reports={profitabilityReports} range={profitabilityRange} onClose={closeProfitability} onSelect={(id) => { closeProfitability(); onSelect(id); }}/>}
   </section>;
 }
 

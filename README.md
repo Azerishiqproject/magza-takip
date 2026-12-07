@@ -97,6 +97,10 @@ Finans raporu teslim edilen siparişlerin finans kayıtlarını ve manuel gelir/
 
 ## Mağaza bazında ROAS ve ürün kârı
 
+ROAS penceresinin içindeki **Mağazalar / klasörler** menüsünden seçimi değiştirebilirsiniz; seçim ana raporla ortak tutulur. Yalnızca seçili mağazaların satış gelirleri ve reklam giderleri toplam ROAS’a girer. Hiç mağaza seçilmediğinde sonuçlar temizlenir ve pencere yeniden seçim için açık kalır. Mağaza durumu filtresine uyan mağazalar seçilebilir.
+
+Toplam kârlılık satış hacmine göre ağırlıklıdır: **9.000 satışta %10 kâr + 1.000 satışta %50 kâr = 10.000 satış, 1.400 kâr ve %14 toplam kârlılık**. Karşılaştırmada her mağazanın **Satış payı** ve kâr marjının altında **Toplama etkisi** gösterilir. Katkı puanı = mağaza kârı / seçili toplam satış × 100; katkı puanlarının toplamı genel kârlılık oranına eşittir. Satışı olmayan mağazaların reklam zararı da toplam kârdan düşülür. Eksik maliyet varsa katkı puanları ve toplam kâr marjı gösterilmez.
+
 **Mağazalar → Raporlar → ROAS ve kârlılık** seçili mağazaları ve rapor dönemini kullanan karşılaştırma penceresini açar. Her mağazanın kayıtlı satış ve reklam kategorileriyle ROAS, ürün kârı ve kâr marjı gösterilir. Üstte toplam satış geliri, reklam harcaması, ürün kârı ve toplam kârlılık oranı bulunur. **Toplam ROAS = toplam satış geliri / toplam reklam harcaması**, **toplam kâr marjı = toplam ürün kârı / toplam satış geliri × 100**; mağaza oranlarının ortalaması alınmaz. Farklı para birimleri ayrı gösterilir. Mağaza durumu filtresi uygulanır; kategori ve sipariş durumu filtreleri bu pencereyi etkilemez. Tüm zamanlar seçildiğinde finans kayıtlarının tarih aralığı kullanılır. Eksik maliyet veya kategori ayarı olan mağazalar belirtilir; bu mağazalar toplamdan çıkarılmaz ve tamamlanamayan sonuçlar çizgiyle gösterilir. Mağaza adına tıklayarak ilgili mağazayı açabilirsiniz.
 
 **Ürünler ve stok** bölümünde her ürüne satış fiyatının yanında **alış fiyatı** girilir. Alış fiyatına kargo ve paket eklenmez. Yeni ürünlerde alış fiyatı zorunludur; eski ürünler düzenlenerek tamamlanabilir. Sıfır maliyet açıkça girilebilir, boş alış fiyatı sıfır kabul edilmez.

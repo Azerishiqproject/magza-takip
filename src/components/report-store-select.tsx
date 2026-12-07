@@ -9,9 +9,11 @@ type Props = {
   folders: StoreFolder[];
   selectedIds: string[];
   onChange: (ids: string[]) => void;
+  triggerLabel?: string;
+  fitToField?: boolean;
 };
 
-export function ReportStoreSelect({ stores, folders, selectedIds, onChange }: Props) {
+export function ReportStoreSelect({ stores, folders, selectedIds, onChange, triggerLabel = "Rapor mağazaları", fitToField = false }: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -51,10 +53,10 @@ export function ReportStoreSelect({ stores, folders, selectedIds, onChange }: Pr
     if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); close(); }
   }} onBlur={(event) => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
     <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[.12em] text-[#7f8994]">Mağazalar / klasörler</span>
-    <button ref={trigger} type="button" aria-label="Rapor mağazaları" aria-describedby={`${panelId}-selection`} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} title={chosen.map((store) => store.name).join(", ")} disabled={!stores.length} onClick={() => { setSearch(""); setOpen(!open); }} className="input flex min-h-11 items-center gap-2 text-left disabled:opacity-50">
+    <button ref={trigger} type="button" aria-label={triggerLabel} aria-describedby={`${panelId}-selection`} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined} title={chosen.map((store) => store.name).join(", ")} disabled={!stores.length} onClick={() => { setSearch(""); setOpen(!open); }} className="input flex min-h-11 items-center gap-2 text-left disabled:opacity-50">
       <span id={`${panelId}-selection`} className="min-w-0 flex-1 truncate">{stores.length ? label : "Mağaza yok"}</span><ChevronDown size={15} className={`shrink-0 text-[#929da8] transition-transform ${open ? "rotate-180" : ""}`}/>
     </button>
-    {open && <div id={panelId} role="dialog" aria-label="Rapora dahil edilecek mağazalar" style={{ background: "#111820" }} className="panel absolute left-0 z-30 mt-2 w-[min(380px,calc(100vw-64px))] overflow-hidden rounded-xl shadow-2xl">
+    {open && <div id={panelId} role="dialog" aria-label="Rapora dahil edilecek mağazalar" style={{ background: "#111820" }} className={`panel absolute left-0 z-30 mt-2 ${fitToField ? "w-full" : "w-[min(380px,calc(100vw-64px))]"} overflow-hidden rounded-xl shadow-2xl`}>
       <div className="border-b border-[#29333c] p-3">
         <p className="mb-3 text-xs font-medium text-[#c5d0d9]">Bir veya birkaç mağaza seçin</p>
         <div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-3 text-[#8c99a5]"/><input ref={searchInput} aria-label="Rapor mağazalarında ara" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Mağaza veya klasör ara..." className="input !pl-9 text-xs"/></div>

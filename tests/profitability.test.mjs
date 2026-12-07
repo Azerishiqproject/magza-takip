@@ -555,3 +555,62 @@ test("unselected same-currency cost source remains available without adding its 
   const [r] = compare(f, [f.stores[0]]);
   assert.equal(r.rows.length, 1); assert.equal(r.revenue, 40); assert.equal(r.purchaseCost, 20); assert.equal(r.profit, 5);
 });
+
+test("changing the selected stores recalculates both ROAS numerator and denominator without stale totals", () => {
+  const f = comparisonFixture();
+  for (const [selection, revenue, ads, profit] of [
+    [f.stores, 140, 50, 50],
+    [[f.stores[0]], 40, 10, 15],
+    [[f.stores[1]], 100, 40, 35],
+    [[], null, null, null],
+    [f.stores, 140, 50, 50],
+  ]) {
+    const [r] = compare(f, selection);
+    if (!selection.length) { assert.equal(r, undefined); continue; }
+    assert.equal(r.revenue, revenue); assert.equal(r.adSpend, ads); assert.equal(r.roas, revenue / ads);
+    assert.equal(r.profit, profit); assert.equal(r.profitMargin, profit / revenue * 100);
+    assert.deepEqual(r.rows.map(({ store }) => store.id), selection.map((store) => store.id));
+  }
+});
+
+test("deselected stores cannot change ROAS, block profitability, or add a currency group", () => {
+  const f = comparisonFixture();
+  f.stores[1] = { ...f.stores[1], currency: "USD", profitSettings: undefined };
+  f.transactions.push(tx("unselected-spend", "s2-ads", "expense", 99999, { storeId: "s2" }));
+  const reports = compare(f, [f.stores[0]]);
+  assert.equal(reports.length, 1); assert.equal(reports[0].currency, "AZN");
+  assert.equal(reports[0].roas, 4); assert.equal(reports[0].profit, 15);
+  assert.equal(reports[0].incompleteStores.length, 0);
+});
+
+test("9000 sales at 10 percent and 1000 at 50 percent produce 14 percent overall profitability", () => {
+  const f = comparisonFixture();
+  f.products = f.products.map((p) => ({ ...p, purchasePrice: p.id === "main" ? 8000 : p.id === "s2-product" ? 400 : p.purchasePrice }));
+  f.orders = [order("o1", [["main", 1]], { amount: 9000 }), order("o2", [["s2-product", 1]], { storeId: "s2", amount: 1000 })];
+  f.transactions = [sale("o1", 9000), tx("ad", "ads", "expense", 95), tx("s2-sale", "s2-sales", "income", 1000, { storeId: "s2", orderId: "o2" }), tx("s2-ad", "s2-ads", "expense", 95, { storeId: "s2" })];
+  const [r] = compare(f);
+  assert.equal(r.revenue, 10000); assert.equal(r.profit, 1400); assert.ok(Math.abs(r.profitMargin - 14) < 1e-10);
+  assert.deepEqual(r.rows.map((row) => row.result.profitMargin), [10, 50]);
+  assert.deepEqual(r.rows.map((row) => row.salesShare), [90, 10]);
+  assert.deepEqual(r.rows.map((row) => row.marginContribution), [9, 5]);
+  assert.equal(r.rows.reduce((sum, row) => sum + row.salesShare, 0), 100);
+  assert.ok(Math.abs(r.rows.reduce((sum, row) => sum + row.marginContribution, 0) - r.profitMargin) < 1e-10);
+  assert.equal(compare(f, [f.stores[1]])[0].rows[0].salesShare, 100);
+  assert.equal(compare(f, [f.stores[1]])[0].profitMargin, 50);
+});
+
+test("a zero-sales store's advertising loss still reduces weighted total profitability", () => {
+  const f = comparisonFixture();
+  f.transactions = [sale("o1"), tx("ad", "ads", "expense", 10), tx("s2-ad", "s2-ads", "expense", 5, { storeId: "s2" })];
+  const [r] = compare(f);
+  assert.equal(r.profit, 10); assert.equal(r.profitMargin, 25);
+  assert.deepEqual(r.rows.map((row) => row.salesShare), [100, 0]);
+  assert.deepEqual(r.rows.map((row) => row.marginContribution), [37.5, -12.5]);
+  assert.equal(r.rows.reduce((sum, row) => sum + row.marginContribution, 0), r.profitMargin);
+  f.transactions = [tx("ad", "ads", "expense", 10)];
+  assert.ok(compare(f)[0].rows.every((row) => row.salesShare === null && row.marginContribution === null));
+  f.transactions = [sale("o1")]; f.products = [];
+  const [incomplete] = compare(f);
+  assert.ok(incomplete.rows.every((row) => row.marginContribution === null));
+  assert.deepEqual(incomplete.rows.map((row) => row.salesShare), [100, 0]);
+});
