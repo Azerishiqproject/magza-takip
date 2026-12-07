@@ -13,6 +13,7 @@ Shopify mağazaları için çoklu mağaza, gelir/gider, kategori ve kârlılık 
 - İşlemler ve son hareketler listesinden kayıt düzenleme; siparişe bağlı tutarları siparişle birlikte güncelleme
 - Mağaza bazında ürün adı, ürün kodu, satış fiyatı, alış fiyatı ve başlangıç stoğu oluşturma
 - Stok ekleme/azaltma, az stok ve tükenen ürün filtreleri, satışa açık/kapalı ürün yönetimi
+- Ürün bazında ve mağaza toplamında stokta bağlı para; tüm mağazaların para birimine göre ayrı stok değeri dökümü
 - Müşteri, ürün ve adet seçerek sipariş oluşturma; “Ürün ekle” ile tek siparişte birden fazla ürün/paket (bundle) oluşturma
 - Ürün satırlarını ekleme/çıkarma, satır ve paket toplamını otomatik hesaplama; paket indirimi için sipariş tutarını değiştirme
 - Sipariş oluşturulunca stoktan düşme; ürün/adet düzenlenince stok farkını uygulama
@@ -104,6 +105,8 @@ Toplam kârlılık satış hacmine göre ağırlıklıdır: **9.000 satışta %1
 **Mağazalar → Raporlar → ROAS ve kârlılık** seçili mağazaları ve rapor dönemini kullanan karşılaştırma penceresini açar. Her mağazanın kayıtlı satış ve reklam kategorileriyle ROAS, ürün kârı ve kâr marjı gösterilir. Üstte toplam satış geliri, reklam harcaması, ürün kârı ve toplam kârlılık oranı bulunur. **Toplam ROAS = toplam satış geliri / toplam reklam harcaması**, **toplam kâr marjı = toplam ürün kârı / toplam satış geliri × 100**; mağaza oranlarının ortalaması alınmaz. Farklı para birimleri ayrı gösterilir. Mağaza durumu filtresi uygulanır; kategori ve sipariş durumu filtreleri bu pencereyi etkilemez. Tüm zamanlar seçildiğinde finans kayıtlarının tarih aralığı kullanılır. Eksik maliyet veya kategori ayarı olan mağazalar belirtilir; bu mağazalar toplamdan çıkarılmaz ve tamamlanamayan sonuçlar çizgiyle gösterilir. Mağaza adına tıklayarak ilgili mağazayı açabilirsiniz.
 
 **Ürünler ve stok** bölümünde her ürüne satış fiyatının yanında **alış fiyatı** girilir. Alış fiyatına kargo ve paket eklenmez. Yeni ürünlerde alış fiyatı zorunludur; eski ürünler düzenlenerek tamamlanabilir. Sıfır maliyet açıkça girilebilir, boş alış fiyatı sıfır kabul edilmez.
+
+**Stokta bağlı para = mevcut stok adedi × güncel alış fiyatı**. Her ürün kartında kendi tutarı, üstte seçili mağazanın toplamı gösterilir. **Tüm mağazalarda stokta bağlı para** bölümünde mağaza dökümü ve para birimi bazında toplam bulunur. Satışa kapalı ürünlerin eldeki stokları da dahildir; arama ve liste filtresi mağaza toplamını değiştirmez. Siparişte stoktan düşülmüş adetler eldeki stoğa eklenmez. Stok veya alış fiyatı değişince tutarlar anında yeniden hesaplanır; ek finans kaydı oluşturulmaz. Pozitif stoğu olup alış fiyatı eksik ürün varsa hesaplanabilen tutar ayrıca gösterilir, tam toplam eksikler tamamlanınca açılır. Stoğu sıfır ürünün bağlı tutarı sıfırdır. Hesap satış fiyatını, kargo veya paket giderini içermez.
 
 Ana sayfadaki **ROAS ve ürün kârı** düğmesi ayrı bir pencere açar. Ayarlardan her mağazanın reklam gideri kategorileri ve satış geliri kaynağı seçilir. Eski ortalama satış fiyatı / maliyet oranı ve paket kargo indirimi artık kullanılmaz.
 
