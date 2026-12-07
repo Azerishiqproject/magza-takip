@@ -3,20 +3,22 @@
 import { useCallback, useId, useMemo, useState } from "react";
 import { format, subDays } from "date-fns";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { SlidersHorizontal, Store as StoreIcon } from "lucide-react";
+import { SlidersHorizontal, Store as StoreIcon, Target } from "lucide-react";
 import { buildSalesReport, buildStoreReports, getReportRange, matchesSalesStatus, orderCreatedDate, reportCategoryOptions, reportMoney, scopedReportStores, type CurrencyReport, type ReportMetric, type ReportPeriod, type ReportView, type SalesStatus, type StatusScope } from "@/lib/store-analytics";
-import type { Category, Order, Store, StoreFolder, Transaction, TransactionType } from "@/lib/types";
+import type { Category, Order, Product, Store, StoreFolder, Transaction, TransactionType } from "@/lib/types";
+import { buildStoresProfitability } from "@/lib/stores-profitability";
 import { ReportStoreSelect } from "./report-store-select";
 import { ReportDetails } from "./report-details";
 import { StoreSalesReport } from "./store-sales-report";
 import { Field } from "./modal";
 import { StoreFlowDetailModal } from "./store-flow-detail-modal";
+import { StoresProfitabilityModal } from "./stores-profitability-modal";
 
 const METRICS: { id: ReportMetric; label: string }[] = [{ id: "flow", label: "Gelir ve gider akışı" }, { id: "all", label: "Finans özeti" }, { id: "sales", label: "Satış adedi" }, { id: "income", label: "Gelir" }, { id: "expense", label: "Gider" }, { id: "profit", label: "Kâr / zarar" }];
 const VIEWS: { id: ReportView; label: string }[] = [{ id: "time", label: "Zaman" }, { id: "stores", label: "Mağazalar" }, { id: "folders", label: "Klasörler" }, { id: "categories", label: "Kategoriler" }];
 const SERIES = [{ key: "income", label: "Gelir", color: "#2dd4bf" }, { key: "expense", label: "Gider", color: "#ff887d" }, { key: "profit", label: "Kâr / zarar", color: "#57b8ff" }] as const;
 
-export function StoresAnalytics({ stores, folders, categories, transactions, orders, visible = true }: { visible?: boolean; orders: Order[]; stores: Store[]; folders: StoreFolder[]; categories: Category[]; transactions: Transaction[] }) {
+export function StoresAnalytics({ stores, folders, categories, transactions, orders, products, onSelect, visible = true }: { visible?: boolean; orders: Order[]; products: Product[]; stores: Store[]; folders: StoreFolder[]; categories: Category[]; transactions: Transaction[]; onSelect: (id: string) => void }) {
   const [status, setStatus] = useState<StatusScope>("all");
   const [included, setIncluded] = useState<string[] | null>(null);
   const [period, setPeriod] = useState<ReportPeriod>("month");
@@ -28,12 +30,16 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
   const [view, setView] = useState<ReportView>("time");
   const [salesStatus, setSalesStatus] = useState<SalesStatus>("valid");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [profitabilityOpen, setProfitabilityOpen] = useState(false);
+  const closeProfitability = useCallback(() => setProfitabilityOpen(false), []);
   const filtersId = useId();
   const isSales = metric === "sales";
   const scoped = useMemo(() => scopedReportStores(stores, folders, "all", status), [stores, folders, status]);
   const selected = useMemo(() => scoped.filter((store) => included === null || included.includes(store.id)), [scoped, included]);
   const categoryOptions = useMemo(() => reportCategoryOptions(stores, categories, transactions), [stores, categories, transactions]);
   const selectedIds = useMemo(() => new Set(selected.map((store) => store.id)), [selected]);
+  const profitabilityRange = useMemo(() => getReportRange(period, customStart, customEnd, transactions.filter((item) => selectedIds.has(item.storeId))), [period, customStart, customEnd, transactions, selectedIds]);
+  const profitabilityReports = useMemo(() => profitabilityOpen ? buildStoresProfitability(selected, stores, categories, transactions, orders, products, profitabilityRange) : [], [profitabilityOpen, selected, stores, categories, transactions, orders, products, profitabilityRange]);
   const range = useMemo(() => getReportRange(period, customStart, customEnd, isSales ? orders.filter((item) => selectedIds.has(item.storeId) && matchesSalesStatus(item, salesStatus)).map((item) => ({ date: orderCreatedDate(item) ?? "" })) : transactions.filter((item) => selectedIds.has(item.storeId))), [period, customStart, customEnd, transactions, selectedIds, isSales, orders, salesStatus]);
   const reports = useMemo(() => isSales ? [] : buildStoreReports(selected, categories, transactions, range, category, folders), [selected, categories, transactions, range, category, folders, isSales]);
   const salesReport = useMemo(() => isSales ? buildSalesReport(selected, folders, orders, range, salesStatus) : null, [isSales, selected, folders, orders, range, salesStatus]);
@@ -53,7 +59,7 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
   return <section aria-label="Mağazalar finans raporu" className="panel rounded-2xl p-4 sm:p-6">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="text-base font-semibold">{isSales ? "Satış özeti" : "Finans özeti"}</h3><p className="mt-1 text-xs leading-5 text-[#929da8]">{isSales ? "Her gün kaç sipariş geldiğini takip edin." : "Mağazalarınızın gelir, gider ve kârını birlikte inceleyin."}</p></div>
-      <button type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(!filtersOpen)} className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition ${filtersOpen || activeFilters.length ? "border-[#3b7469] bg-[#152721] text-[#79dfd2]" : "border-[#303a44] text-[#a9b4be] hover:bg-white/5"}`}><SlidersHorizontal size={15}/>Filtreler{activeFilters.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-md bg-[#2c5148] px-1 text-[11px]">{activeFilters.length}</span>}</button>
+      <div className="flex flex-wrap gap-2"><button type="button" aria-haspopup="dialog" disabled={!selected.length || Boolean(profitabilityRange.error)} onClick={() => setProfitabilityOpen(true)} className="flex min-h-10 items-center gap-2 rounded-xl border border-[#3b6657] bg-[#152820] px-3 text-xs font-semibold text-[#a3e4ca] hover:bg-[#1d372b] disabled:cursor-not-allowed disabled:opacity-40"><Target size={15}/>ROAS ve kârlılık</button><button type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(!filtersOpen)} className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition ${filtersOpen || activeFilters.length ? "border-[#3b7469] bg-[#152721] text-[#79dfd2]" : "border-[#303a44] text-[#a9b4be] hover:bg-white/5"}`}><SlidersHorizontal size={15}/>Filtreler{activeFilters.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-md bg-[#2c5148] px-1 text-[11px]">{activeFilters.length}</span>}</button></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
       <ReportStoreSelect stores={stores} folders={folders} selectedIds={includedIds} onChange={(ids) => setIncluded(ids.length === stores.length ? null : ids)}/>
@@ -94,6 +100,7 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
         </ReportDetails>
       </>}
     </>}
+    {profitabilityOpen && profitabilityReports.length > 0 && <StoresProfitabilityModal reports={profitabilityReports} range={profitabilityRange} onClose={closeProfitability} onSelect={(id) => { closeProfitability(); onSelect(id); }}/>}
   </section>;
 }
 

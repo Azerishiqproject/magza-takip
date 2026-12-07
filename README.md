@@ -97,6 +97,8 @@ Finans raporu teslim edilen siparişlerin finans kayıtlarını ve manuel gelir/
 
 ## Mağaza bazında ROAS ve ürün kârı
 
+**Mağazalar → Raporlar → ROAS ve kârlılık** seçili mağazaları ve rapor dönemini kullanan karşılaştırma penceresini açar. Her mağazanın kayıtlı satış ve reklam kategorileriyle ROAS, ürün kârı ve kâr marjı gösterilir. Üstte toplam satış geliri, reklam harcaması, ürün kârı ve toplam kârlılık oranı bulunur. **Toplam ROAS = toplam satış geliri / toplam reklam harcaması**, **toplam kâr marjı = toplam ürün kârı / toplam satış geliri × 100**; mağaza oranlarının ortalaması alınmaz. Farklı para birimleri ayrı gösterilir. Mağaza durumu filtresi uygulanır; kategori ve sipariş durumu filtreleri bu pencereyi etkilemez. Tüm zamanlar seçildiğinde finans kayıtlarının tarih aralığı kullanılır. Eksik maliyet veya kategori ayarı olan mağazalar belirtilir; bu mağazalar toplamdan çıkarılmaz ve tamamlanamayan sonuçlar çizgiyle gösterilir. Mağaza adına tıklayarak ilgili mağazayı açabilirsiniz.
+
 **Ürünler ve stok** bölümünde her ürüne satış fiyatının yanında **alış fiyatı** girilir. Alış fiyatına kargo ve paket eklenmez. Yeni ürünlerde alış fiyatı zorunludur; eski ürünler düzenlenerek tamamlanabilir. Sıfır maliyet açıkça girilebilir, boş alış fiyatı sıfır kabul edilmez.
 
 Ana sayfadaki **ROAS ve ürün kârı** düğmesi ayrı bir pencere açar. Ayarlardan her mağazanın reklam gideri kategorileri ve satış geliri kaynağı seçilir. Eski ortalama satış fiyatı / maliyet oranı ve paket kargo indirimi artık kullanılmaz.

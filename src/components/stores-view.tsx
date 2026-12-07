@@ -62,7 +62,7 @@ export function StoresView({ stores, products, folders, transactions, orders, ca
       <button type="button" aria-pressed={page === "manage"} onClick={() => setPage("manage")} className={`flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-medium transition ${page === "manage" ? "bg-[#24332f] text-[#8be4d7]" : "text-[#9ca8b4] hover:text-white"}`}><StoreIcon size={16}/>Mağazalarım<span className="rounded-md bg-white/5 px-1.5 py-0.5 text-[11px]">{stores.length}</span></button>
     </div>
     <div hidden={page !== "reports"}>
-      <StoresAnalytics visible={page === "reports"} orders={orders} stores={stores} folders={folders} categories={categories} transactions={transactions}/>
+      <StoresAnalytics visible={page === "reports"} orders={orders} products={products} stores={stores} folders={folders} categories={categories} transactions={transactions} onSelect={onSelect}/>
     </div>
     <section hidden={page !== "manage"} aria-label="Mağaza yönetimi">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

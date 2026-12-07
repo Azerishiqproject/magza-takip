@@ -16,6 +16,7 @@ function load(file) {
 }
 const { calculateProfitability: calculate, breakEvenRoas, suggestedProfitCategories, validateProfitSettings } = load(resolve("src/lib/profitability.ts"));
 const { calculateOrderProfitability: orderCost } = load(resolve("src/lib/order-profitability.ts"));
+const { buildStoresProfitability } = load(resolve("src/lib/stores-profitability.ts"));
 const categories = [
   { id: "sales", storeId: "s1", name: "Sipariş gelirleri", type: "income" },
   { id: "other", storeId: "s1", name: "Diğer gelir", type: "income" },
@@ -469,4 +470,88 @@ test("profit margin preserves zero and negative profit and remains undefined wit
   assert.equal(onlyAds.profit, -10); assert.equal(onlyAds.profitMargin, null);
   assert.equal(calculate(store, categories, [sale("o1")], orders, []).profitMargin, null);
   assert.equal(calculate({ ...store, profitSettings: { ...settings, advertisingCategoryIds: [] } }, categories, [sale("o1")], orders, products).profitMargin, null);
+});
+
+const comparisonRange = { start: "2026-10-01", end: "2026-10-31", error: null };
+function comparisonFixture() {
+  const secondStore = { ...store, id: "s2", name: "Second", profitSettings: { advertisingCategoryIds: ["s2-ads"], salesCategoryIds: ["s2-sales"] } };
+  return {
+    stores: [store, secondStore],
+    categories: [...categories, { id: "s2-sales", storeId: "s2", name: "Satış", type: "income" }, { id: "s2-ads", storeId: "s2", name: "Reklam", type: "expense" }],
+    products: [...products, { id: "s2-product", storeId: "s2", purchasePrice: 20 }],
+    orders: [order("o1"), order("o2", [["s2-product", 1]], { storeId: "s2", amount: 100 })],
+    transactions: [sale("o1"), tx("ad", "ads", "expense", 10), tx("s2-sale", "s2-sales", "income", 100, { storeId: "s2", orderId: "o2" }), tx("s2-ad", "s2-ads", "expense", 40, { storeId: "s2" })],
+  };
+}
+function compare(fixture, selected = fixture.stores, range = comparisonRange) {
+  return buildStoresProfitability(selected, fixture.stores, fixture.categories, fixture.transactions, fixture.orders, fixture.products, range);
+}
+
+test("selected-store totals weight ROAS and profit margin by actual amounts and reconcile all costs", () => {
+  const f = comparisonFixture(); const [r] = compare(f);
+  assert.equal(r.revenue, 140); assert.equal(r.adSpend, 50); assert.equal(r.profit, 50);
+  assert.equal(r.purchaseCost, 30); assert.equal(r.shippingCost, 8); assert.equal(r.packagingCost, 2);
+  assert.equal(r.roas, 140 / 50); assert.equal(r.profitMargin, 50 / 140 * 100);
+  assert.notEqual(r.profitMargin, r.rows.reduce((s, row) => s + row.result.profitMargin, 0) / 2);
+  assert.equal(r.incompleteStores.length, 0);
+  assert.equal(compare(f, [f.stores[1]])[0].profit, 35);
+  assert.equal(compare(f, [f.stores[0], f.stores[0]])[0].revenue, 40);
+  assert.deepEqual(compare(f, []), []);
+});
+
+test("comparison keeps currencies separate and includes paused stores when selected", () => {
+  const f = comparisonFixture();
+  f.stores[1] = { ...f.stores[1], currency: "USD", status: "paused" };
+  const reports = compare(f);
+  assert.deepEqual(reports.map((r) => r.currency), ["AZN", "USD"]);
+  assert.equal(reports[0].revenue, 40); assert.equal(reports[1].revenue, 100);
+  assert.equal(reports[1].shippingCost, 1); assert.equal(reports[1].packagingCost, 0);
+  assert.equal(reports[1].profit, 39);
+});
+
+test("comparison uses inclusive financial dates, deduplicates receipts, and ignores out-of-period sales", () => {
+  const f = comparisonFixture();
+  f.transactions = [sale("o1", 40, { date: "2026-10-01" }), tx("ad", "ads", "expense", 10, { date: "2026-10-31" }), sale("o1", 40, { date: "2026-10-01" }), sale("old", 200, { date: "2026-09-30" }), tx("future", "ads", "expense", 999, { date: "2026-11-01" })];
+  const [r] = compare(f, [store]);
+  assert.equal(r.revenue, 40); assert.equal(r.adSpend, 10); assert.equal(r.profit, 15);
+  assert.deepEqual(compare(f, [store], { ...comparisonRange, error: "Invalid" }), []);
+  assert.deepEqual(compare(f, [store], { start: "2026-10-31", end: "2026-10-01", error: null }), []);
+  assert.deepEqual(compare(f, [store], { ...comparisonRange, start: "2026-02-30" }), []);
+});
+
+test("missing costs suppress combined profit without excluding the incomplete store or hiding valid ROAS", () => {
+  const f = comparisonFixture(); f.products = products;
+  const [r] = compare(f);
+  assert.equal(r.revenue, 140); assert.equal(r.roas, 2.8);
+  assert.equal(r.profit, null); assert.equal(r.profitMargin, null); assert.equal(r.purchaseCost, null);
+  assert.equal(r.rows.length, 2); assert.equal(r.incompleteStores[0].store.id, "s2");
+});
+
+test("missing sales or advertising configuration cannot produce misleading aggregate ratios", () => {
+  for (const field of ["salesCategoryIds", "advertisingCategoryIds"]) {
+    const f = comparisonFixture(); f.stores[1].profitSettings[field] = [];
+    const [r] = compare(f);
+    assert.equal(r.roas, null); assert.equal(r.profit, null); assert.equal(r.profitMargin, null);
+    assert.equal(field === "salesCategoryIds" ? r.revenue : r.adSpend, null);
+    assert.equal(r.incompleteStores.length, 1);
+  }
+});
+
+test("comparison preserves negative and zero profit and handles absent revenue or ad spend", () => {
+  for (const [ads, profit] of [[25, 0], [35, -10], [0, 25]]) {
+    const f = comparisonFixture(); f.transactions = [sale("o1"), tx("ad", "ads", "expense", ads)];
+    const [r] = compare(f, [store]);
+    assert.equal(r.profit, profit); assert.equal(r.profitMargin, profit / 40 * 100);
+    assert.equal(r.roas, ads ? 40 / ads : null);
+  }
+  const f = comparisonFixture(); f.transactions = [tx("ad", "ads", "expense", 10)];
+  const [r] = compare(f, [store]);
+  assert.equal(r.profit, -10); assert.equal(r.profitMargin, null); assert.equal(r.roas, 0);
+});
+
+test("unselected same-currency cost source remains available without adding its revenue", () => {
+  const f = comparisonFixture();
+  f.stores[0] = { ...store, profitSettings: { ...settings, costMappings: { "order:o1": { items: [{ sourceStoreId: "s2", quantity: 1 }], packageCount: 1 } } } };
+  const [r] = compare(f, [f.stores[0]]);
+  assert.equal(r.rows.length, 1); assert.equal(r.revenue, 40); assert.equal(r.purchaseCost, 20); assert.equal(r.profit, 5);
 });
