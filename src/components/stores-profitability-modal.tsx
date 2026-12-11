@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AlertCircle, ArrowUpRight, Percent, Target } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { reportMoney, type ReportRange } from "@/lib/store-analytics";
 import type { StoresProfitabilityReport } from "@/lib/stores-profitability";
 import type { Store, StoreFolder } from "@/lib/types";
@@ -112,6 +112,7 @@ export function StoresProfitabilityModal({ reports, range, stores, folders, sele
 }
 
 function RoasChart({ report }: { report: StoresProfitabilityReport }) {
+  const gradientId = useId();
   const configured = report.revenue !== null && report.adSpend !== null;
   const hasRecords = report.timeline.some((point) => (point.revenue ?? 0) > 0 || (point.adSpend ?? 0) > 0);
   return <section aria-label="Seçili tarih aralığının ROAS grafiği" className="mt-4 rounded-xl border border-[#29383e] bg-[#0e171c] p-4">
@@ -120,16 +121,17 @@ function RoasChart({ report }: { report: StoresProfitabilityReport }) {
     {!configured || !hasRecords ? <p role="status" className="grid min-h-48 place-items-center text-center text-xs text-[#a4b7bf]">{!configured ? "Grafik için seçili mağazaların satış ve reklam kategorilerini tamamlayın." : "Seçili tarih aralığında satış veya reklam kaydı bulunmuyor."}</p> : <>
       <div className="mt-4 h-64 min-w-0" data-testid="stores-roas-chart">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={report.timeline} margin={{ top: 12, right: 14, left: 0, bottom: 4 }} accessibilityLayer>
+          <AreaChart data={report.timeline} margin={{ top: 12, right: 14, left: 0, bottom: 4 }} accessibilityLayer>
+            <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#79dfc3" stopOpacity={0.4}/><stop offset="100%" stopColor="#79dfc3" stopOpacity={0.04}/></linearGradient></defs>
             <CartesianGrid stroke="#26343c" strokeDasharray="3 5" vertical={false}/>
             <XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={32} tick={{ fill: "#91a6af", fontSize: 11 }}/>
             <YAxis width={48} domain={[0, "auto"]} axisLine={false} tickLine={false} tick={{ fill: "#91a6af", fontSize: 11 }} tickFormatter={(value: number) => `${value.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}x`}/>
             <Tooltip content={<RoasTooltip currency={report.currency}/>} filterNull={false} cursor={{ stroke: "#53786b", strokeDasharray: "4 4" }}/>
-            <Line type="linear" dataKey="roas" name="ROAS" stroke="#79dfc3" strokeWidth={2} dot={{ r: 3, fill: "#79dfc3", stroke: "#0e171c", strokeWidth: 1.5 }} activeDot={{ r: 6, stroke: "#d9fff1", strokeWidth: 2 }} connectNulls={false} isAnimationActive={false}/>
-          </LineChart>
+            <Area type="linear" dataKey="roas" name="ROAS" stroke="#79dfc3" strokeWidth={2.5} fill={`url(#${gradientId})`} fillOpacity={1} baseValue={0} dot={{ r: 3, fill: "#79dfc3", stroke: "#0e171c", strokeWidth: 1.5 }} activeDot={{ r: 6, stroke: "#d9fff1", strokeWidth: 2 }} connectNulls isAnimationActive={false}/>
+          </AreaChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-2 text-[11px] leading-5 text-[#91a6af]">Reklam harcaması olmayan dönemlerde ROAS hesaplanmaz; çizgide boşluk gösterilir.</p>
+      <p className="mt-2 text-[11px] leading-5 text-[#91a6af]">Çizgi, ROAS hesaplanan dönemleri birleştirir. Reklam harcaması olmayan dönemlerin detayında ROAS “—” olarak gösterilir.</p>
     </>}
   </section>;
 }
