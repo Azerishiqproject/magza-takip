@@ -1,3 +1,4 @@
+import { differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval, eachYearOfInterval, format } from "date-fns";
 import { calculateProfitability } from "./profitability";
 import { moneyCents } from "./order-profitability";
 import { validReportDate, type ReportRange } from "./store-analytics";
@@ -13,6 +14,12 @@ export function buildStoresProfitability(selected: Store[], stores: Store[], cat
     result: calculateProfitability(store, categories, periodTransactions, selectedOrders, products, stores),
   }));
   const currencies = [...new Set(rows.map(({ store }) => store.currency))];
+  const start = new Date(`${range.start}T12:00:00`);
+  const end = new Date(`${range.end}T12:00:00`);
+  const days = differenceInCalendarDays(end, start);
+  const granularity = days > 366 * 5 ? "year" : days > 92 ? "month" : "day";
+  const dates = granularity === "year" ? eachYearOfInterval({ start, end }) : granularity === "month" ? eachMonthOfInterval({ start, end }) : eachDayOfInterval({ start, end });
+  const idLength = granularity === "year" ? 4 : granularity === "month" ? 7 : 10;
   return currencies.map((currency) => {
     const members = rows.filter(({ store }) => store.currency === currency);
     const salesReady = members.every(({ result }) => !result.noSalesCategory);
@@ -22,8 +29,21 @@ export function buildStoresProfitability(selected: Store[], stores: Store[], cat
     const revenue = salesReady ? sum(({ result }) => result.revenue) : null;
     const adSpend = advertisingReady ? sum(({ result }) => result.adSpend) : null;
     const profit = costsReady && advertisingReady ? sum(({ result }) => result.profit!) : null;
+    const buckets = new Map(dates.map((date) => [format(date, "yyyy-MM-dd").slice(0, idLength), { revenue: 0, adSpend: 0 }]));
+    for (const { result } of members) for (const record of result.roasRecords) {
+      const bucket = buckets.get(record.date.slice(0, idLength))!;
+      bucket.revenue += moneyCents(record.revenue);
+      bucket.adSpend += moneyCents(record.adSpend);
+    }
+    const timeline = [...buckets].map(([id, bucket]) => ({
+      id,
+      label: id.split("-").reverse().join("."),
+      revenue: salesReady ? bucket.revenue / 100 : null,
+      adSpend: advertisingReady ? bucket.adSpend / 100 : null,
+      roas: salesReady && advertisingReady && bucket.adSpend > 0 ? bucket.revenue / bucket.adSpend : null,
+    }));
     return {
-      currency, rows: members.map((row) => ({
+      currency, timeline, granularity, rows: members.map((row) => ({
         ...row,
         salesShare: revenue !== null && revenue > 0 ? moneyCents(row.result.revenue) / moneyCents(revenue) * 100 : null,
         marginContribution: profit !== null && revenue !== null && revenue > 0 ? moneyCents(row.result.profit!) / moneyCents(revenue) * 100 : null,

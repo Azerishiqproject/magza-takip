@@ -43,9 +43,13 @@ export function calculateProfitability(store: Store, categories: Category[], tra
   const receipts = new Map<string, { order: Order; revenue: number; date: string; sourceKey: string; kind: "order" | "income"; label: string }>();
   const excludedSources: { sourceKey: string; kind: "income"; label: string; date: string; revenue: number; suggestedQuantity: number | null; suggestedPackages: number }[] = [];
   let revenue = 0, adSpend = 0, saleRecords = 0, excludedRevenue = 0, excludedRecords = 0;
+  const roasRecords: { date: string; revenue: number; adSpend: number }[] = [];
   for (const record of records) {
     const amount = cents(record.amount);
-    if (record.type === "expense" && advertisingIds.includes(record.categoryId)) adSpend += amount;
+    if (record.type === "expense" && advertisingIds.includes(record.categoryId)) {
+      adSpend += amount;
+      roasRecords.push({ date: record.date, revenue: 0, adSpend: amount / 100 });
+    }
     else if (record.type === "income" && salesIds.includes(record.categoryId)) {
       const order = record.orderId ? orderMap.get(record.orderId) : undefined;
       const sourceKey = order ? `order:${order.id}` : `income:${record.id}`;
@@ -56,6 +60,7 @@ export function calculateProfitability(store: Store, categories: Category[], tra
         continue;
       }
       revenue += amount; saleRecords++;
+      roasRecords.push({ date: record.date, revenue: amount / 100, adSpend: 0 });
       const group = receipts.get(sourceKey);
       if (group) { group.revenue += amount; if (record.date < group.date) group.date = record.date; }
       else receipts.set(sourceKey, { order: order ?? {
@@ -85,7 +90,7 @@ export function calculateProfitability(store: Store, categories: Category[], tra
   const profit = contribution === null || !advertisingIds.length ? null : contribution - adSpend;
   const reviewRecord = (o: typeof orderResults[number]) => ({ sourceKey: o.sourceKey, kind: o.kind, label: o.label, date: o.date, revenue: o.revenue, suggestedQuantity: legacyQuantity(o.label, o.kind === "order") ?? legacyPackageCount(o.label), suggestedPackages: o.kind === "income" ? legacyPackageCount(o.label) ?? 1 : 1 });
   return {
-    revenue: revenue / 100, adSpend: adSpend / 100,
+    revenue: revenue / 100, adSpend: adSpend / 100, roasRecords,
     purchaseCost: purchase === null ? null : purchase / 100,
     shippingCost: shipping === null ? null : shipping / 100,
     packagingCost: packaging === null ? null : packaging / 100,

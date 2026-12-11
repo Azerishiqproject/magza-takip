@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowUpRight, Percent, Target } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { reportMoney, type ReportRange } from "@/lib/store-analytics";
 import type { StoresProfitabilityReport } from "@/lib/stores-profitability";
 import type { Store, StoreFolder } from "@/lib/types";
@@ -79,6 +80,7 @@ export function StoresProfitabilityModal({ reports, range, stores, folders, sele
         <Metric label="Toplam reklam harcaması" value={amount(report.adSpend)}/>
         <Metric label="Seçili mağazaların ROAS’ı" value={ratio(report.roas)} hint={report.adSpend === 0 ? "Bu dönemde reklam harcaması yok." : `${report.rows.length} seçili mağazanın satış geliri / reklam harcaması`}/>
       </div>
+      <RoasChart report={report}/>
       {report.incompleteStores.length > 0 && <div role="status" className="mt-4 rounded-xl border border-[#665031] bg-[#282116] p-4 text-xs leading-5 text-[#e6c48e]">
         <p className="flex items-center gap-2 font-semibold"><AlertCircle size={15}/>Bilgisi tamamlanması gereken mağazalar</p>
         <ul className="mt-2 space-y-1">{report.incompleteStores.map(({ store, result }) => <li key={store.id}><span className="font-medium">{store.name}:</span> {[result.noSalesCategory && "satış geliri kategorisi seçilmeli", result.noAdvertisingCategory && "reklam kategorisi seçilmeli", !result.costComplete && "ürün/adet veya maliyet bilgileri tamamlanmalı"].filter(Boolean).join("; ")}.</li>)}</ul>
@@ -107,6 +109,43 @@ export function StoresProfitabilityModal({ reports, range, stores, folders, sele
       </>}
     </div>
   </Modal>;
+}
+
+function RoasChart({ report }: { report: StoresProfitabilityReport }) {
+  const configured = report.revenue !== null && report.adSpend !== null;
+  const hasRecords = report.timeline.some((point) => (point.revenue ?? 0) > 0 || (point.adSpend ?? 0) > 0);
+  return <section aria-label="Seçili tarih aralığının ROAS grafiği" className="mt-4 rounded-xl border border-[#29383e] bg-[#0e171c] p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-[#cee4dc]">ROAS değişimi</h3><span className="text-xs text-[#91a6af]">{report.granularity === "year" ? "Yıllık" : report.granularity === "month" ? "Aylık" : "Günlük"} · {report.currency}</span></div>
+    <p className="mt-2 text-xs leading-5 text-[#91a6af]">Detaylar için noktaların üzerine gelin veya grafiğe dokunun. Her dönemin ROAS’ı, seçili mağazaların toplam satış geliri / toplam reklam harcamasıdır.</p>
+    {!configured || !hasRecords ? <p role="status" className="grid min-h-48 place-items-center text-center text-xs text-[#a4b7bf]">{!configured ? "Grafik için seçili mağazaların satış ve reklam kategorilerini tamamlayın." : "Seçili tarih aralığında satış veya reklam kaydı bulunmuyor."}</p> : <>
+      <div className="mt-4 h-64 min-w-0" data-testid="stores-roas-chart">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={report.timeline} margin={{ top: 12, right: 14, left: 0, bottom: 4 }} accessibilityLayer>
+            <CartesianGrid stroke="#26343c" strokeDasharray="3 5" vertical={false}/>
+            <XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={32} tick={{ fill: "#91a6af", fontSize: 11 }}/>
+            <YAxis width={48} domain={[0, "auto"]} axisLine={false} tickLine={false} tick={{ fill: "#91a6af", fontSize: 11 }} tickFormatter={(value: number) => `${value.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}x`}/>
+            <Tooltip content={<RoasTooltip currency={report.currency}/>} filterNull={false} cursor={{ stroke: "#53786b", strokeDasharray: "4 4" }}/>
+            <Line type="linear" dataKey="roas" name="ROAS" stroke="#79dfc3" strokeWidth={2} dot={{ r: 3, fill: "#79dfc3", stroke: "#0e171c", strokeWidth: 1.5 }} activeDot={{ r: 6, stroke: "#d9fff1", strokeWidth: 2 }} connectNulls={false} isAnimationActive={false}/>
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="mt-2 text-[11px] leading-5 text-[#91a6af]">Reklam harcaması olmayan dönemlerde ROAS hesaplanmaz; çizgide boşluk gösterilir.</p>
+    </>}
+  </section>;
+}
+
+function RoasTooltip({ active, payload, currency }: { active?: boolean; payload?: readonly { payload?: StoresProfitabilityReport["timeline"][number] }[]; currency: Store["currency"] }) {
+  const point = payload?.[0]?.payload;
+  if (!active || !point) return null;
+  return <div className="min-w-48 rounded-xl border border-[#365348] bg-[#111f1b] p-3 text-xs shadow-xl">
+    <p className="font-semibold text-[#d3e8df]">{point.label}</p>
+    <dl className="mt-3 space-y-2">
+      <div className="flex justify-between gap-5"><dt className="text-[#a2b9ad]">ROAS</dt><dd className="font-semibold text-[#79dfc3]">{ratio(point.roas)}</dd></div>
+      <div className="flex justify-between gap-5"><dt className="text-[#a2b9ad]">Satış geliri</dt><dd className="text-[#d3e8df]">{point.revenue === null ? "—" : reportMoney(point.revenue, currency)}</dd></div>
+      <div className="flex justify-between gap-5"><dt className="text-[#a2b9ad]">Reklam harcaması</dt><dd className="text-[#d3e8df]">{point.adSpend === null ? "—" : reportMoney(point.adSpend, currency)}</dd></div>
+    </dl>
+    {point.adSpend === 0 && <p className="mt-3 text-[11px] text-[#a2b9ad]">Bu dönemde reklam harcaması yok.</p>}
+  </div>;
 }
 
 function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
