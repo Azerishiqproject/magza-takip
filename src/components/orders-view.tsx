@@ -40,6 +40,7 @@ const steps: { stage: Exclude<OrderStage, "new">; title: string; description: st
 const stageOrder: OrderStage[] = ["new", "contacted", "responded", "addressed", "delivered"];
 
 type Props = {
+  onImported:(code:string)=>void;
   store: Store;
   orders: Order[];
   products: Product[];
@@ -55,7 +56,7 @@ type Props = {
   onCancel: (id: string, chargeShipping: boolean, note: string) => Promise<void>;
 };
 
-export function OrdersView({ store, orders, products, costProducts = products, stores = [store], onProducts, onAdd, onStage, onEdit, onUpdate, onDelete, onComplete, onCancel }: Props) {
+export function OrdersView({ onImported, store, orders, products, costProducts = products, stores = [store], onProducts, onAdd, onStage, onEdit, onUpdate, onDelete, onComplete, onCancel }: Props) {
   const [filter, setFilter] = useState<Filter>("active");
   const [dateFilter, setDateFilter] = useState<DateFilter>("all");
   const [customStart, setCustomStart] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 30); return inputDate(date); });
@@ -81,7 +82,7 @@ export function OrdersView({ store, orders, products, costProducts = products, s
     const createdAt = new Date(item.createdAt);
     const matchesDate = !range || (!Number.isNaN(createdAt.getTime()) && createdAt >= range[0] && createdAt <= range[1]);
     const term = query.trim().toLocaleLowerCase("tr-TR");
-    return matchesFilter && matchesDate && (!term || `${item.customerName} ${item.product}`.toLocaleLowerCase("tr-TR").includes(term));
+    return matchesFilter && matchesDate && (!term || `${item.customerName} ${item.product} ${item.code??""}`.toLocaleLowerCase("tr-TR").includes(term));
   }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [orders, filter, dateFilter, customStart, customEnd, query]);
 
   const run = async (job: () => Promise<void>) => {
@@ -138,7 +139,7 @@ export function OrdersView({ store, orders, products, costProducts = products, s
       </div>
 
       <div className="grid gap-3">
-        {filtered.map((order) => <OrderCard key={order.id} order={order} store={store} products={costProducts} stores={stores} submitting={submitting} onAdvance={(stage) => void advance(order, stage)} onEdit={() => { setSelectedId(order.id); setAction("edit"); }} onDelete={() => { setSelectedId(order.id); setAction("delete"); }} onCancel={() => { setSelectedId(order.id); setAction("cancel"); }}/>) }
+        {filtered.map((order) => order.shopifyId ? <button key={order.id} onClick={()=>onImported(order.code!)} className="flex flex-wrap gap-3 items-center text-left rounded-xl border border-[#2a413c] p-4"><b className="text-teal-300">{order.code}</b>{order.customerName} · {order.product} · {money(order.amount,store.currency)}<span className="ml-auto text-teal-300">Akışta aç →</span></button> : <OrderCard key={order.id} order={order} store={store} products={costProducts} stores={stores} submitting={submitting} onAdvance={(stage) => void advance(order, stage)} onEdit={() => { setSelectedId(order.id); setAction("edit"); }} onDelete={() => { setSelectedId(order.id); setAction("delete"); }} onCancel={() => { setSelectedId(order.id); setAction("cancel"); }}/>) }
       </div>
       {!filtered.length && <div className="py-16 text-center"><PackageCheck className="mx-auto text-[#3f4a54]" size={28}/><p className="mt-3 text-[11px] font-semibold text-[#a0aab3]">Bu filtrelerde sipariş yok</p><p className="mt-1 text-[9px] text-[#66717c]">Durum, tarih veya arama filtresini değiştirebilirsiniz.</p></div>}
     </div>

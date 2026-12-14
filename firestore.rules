@@ -1,9 +1,18 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+    function admin() { return request.auth != null && request.auth.token.role == "admin"; }
+    function member() { return request.auth != null && request.auth.token.role in ["admin","agent"]; }
+    match /orders/{id} {
+      allow read: if member();
+      allow create: if admin() && !("shopifyId" in request.resource.data);
+      allow update: if admin() && !("shopifyId" in resource.data) && !("shopifyId" in request.resource.data);
+      allow delete: if admin() && !("shopifyId" in resource.data);
+    }
+    match /{col}/{id} {
+      allow read: if member() && col in ["stores","customers","messages","team","operations","reviews"];
+      allow read: if admin() && col in ["audit","usage"];
+      allow read,write: if admin() && col in ["storeFolders","stores","categories","transactions","products"];
     }
   }
 }

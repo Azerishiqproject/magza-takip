@@ -9,7 +9,8 @@ import { useFinanceData } from "@/hooks/use-finance-data";
 import { money, shortDate } from "@/lib/format";
 import type { Category, Period, Store, StoreFolder, Transaction, TransactionType } from "@/lib/types";
 import { Field, Modal } from "./modal";
-import { MobileMenuButton, Sidebar, type View } from "./sidebar";
+import { Operations } from "@/operations/workspace";
+import { opsNav, MobileMenuButton, Sidebar, type View } from "./sidebar";
 import { ProductsView } from "./products-view";
 import { OrdersView } from "./orders-view";
 import { StoresView } from "./stores-view";
@@ -35,9 +36,11 @@ function getRange(period: Period, customStart: string, customEnd: string) {
   return [startOfMonth(now), endOfDay(now)];
 }
 
-export function Dashboard() {
-  const { stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder } = useFinanceData();
-  const [view, setView] = useState<View>("overview");
+export function Dashboard({admin}:{admin:boolean}) {
+  const { stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder } = useFinanceData(admin);
+  const [view, setView] = useState<View>("queue");
+  const ops=opsNav.find(row=>row.id===view);
+  const [focusCode,setFocusCode]=useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roasOpen, setRoasOpen] = useState(false);
   const [activeStoreId, setActiveStoreId] = useState(stores[0]?.id ?? "");
@@ -92,25 +95,26 @@ export function Dashboard() {
 
   return (
     <main className="flex min-h-screen max-w-full overflow-x-hidden">
-      <Sidebar view={view} setView={setView} open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <Sidebar admin={admin} view={view} setView={next=>{setFocusCode("");setView(next)}} open={mobileOpen} onClose={() => setMobileOpen(false)} />
       <div className="min-w-0 max-w-full flex-1 overflow-x-hidden">
         <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-[#202831] bg-[#0a0e12]/95 px-4 backdrop-blur md:px-6">
-          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><p className="text-[9px] uppercase tracking-[.14em] text-[#66717c]">Mithra Finans</p><h1 className="text-[13px] font-semibold">{view === "overview" ? "Genel bakış" : view === "products" ? "Ürünler ve stok" : view === "orders" ? "Siparişler" : view === "transactions" ? "İşlemler" : view === "categories" ? "Kategoriler" : "Mağazalar"}</h1></div></div>
+          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><p className="text-[9px] uppercase tracking-[.14em] text-[#66717c]">{ops?"Mithra Operasyon":"Mithra Finans"}</p><h1 className="text-[13px] font-semibold">{ops?ops.label:view === "overview" ? "Genel bakış" : view === "products" ? "Ürünler ve stok" : view === "orders" ? "Siparişler" : view === "transactions" ? "İşlemler" : view === "categories" ? "Kategoriler" : "Mağazalar"}</h1></div></div>
           <div className="flex items-center gap-2">
-            {isDemo && <span className="hidden rounded-full border border-[#42514c] bg-[#17231f] px-2.5 py-1 text-[9px] font-semibold text-[#73caba] sm:block">DEMO VERİSİ</span>}
-            <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>
+            <span className="rounded-full border border-[#55482d] bg-[#292415] px-2.5 py-1 text-[10px] text-[#efc977]">Yerel test</span>{!ops&&isDemo && <span className="hidden rounded-full border border-[#42514c] bg-[#17231f] px-2.5 py-1 text-[9px] font-semibold text-[#73caba] sm:block">DEMO VERİSİ</span>}
+            {!ops&&<StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}
 
           </div>
         </header>
 
         <div className="mx-auto max-w-[1500px] p-4 md:p-6">
+          {ops&&<Operations admin={admin} view={ops.id} focusCode={focusCode} navigate={(v,c)=>{setView(v);setFocusCode(c??"")}}/>}
           {activeStore && view === "overview" && <Overview insightCard={<OverviewInsightCard stores={stores} products={products} orders={orders} store={activeStore} categories={categories} transactions={storeTransactions} onOpenRoas={() => setRoasOpen(true)}/>} profitabilityPanel={<ProfitabilityPanel products={products} onProducts={() => { setRoasOpen(false); setView("products"); }} periodLabel={`${format(getRange(period, customStart, customEnd)[0], "dd.MM.yyyy")} – ${format(getRange(period, customStart, customEnd)[1], "dd.MM.yyyy")}`} orders={orders} open={roasOpen} onOpenChange={setRoasOpen} store={activeStore} stores={stores} categories={categories} transactions={storeTransactions} periodTransactions={periodTransactions} onSelect={setActiveStoreId} onSave={(profitSettings) => updateStore(activeStore.id, { profitSettings })}/>} activeStore={activeStore} period={period} setPeriod={setPeriod} customStart={customStart} customEnd={customEnd} setCustomStart={setCustomStart} setCustomEnd={setCustomEnd} totalIncome={totalIncome} totalExpense={totalExpense} profit={profit} margin={margin} chartData={chartData} transactions={storeTransactions} categories={storeCategories} openTransaction={openTransaction} onEditTransaction={editTransaction} onChartSelect={(date, type, granularity) => setChartDetail({ date, type, granularity })} />}
           {activeStore && view === "products" && <ProductsView key={activeStore.id} store={activeStore} stores={stores} allProducts={products} products={products.filter((item) => item.storeId === activeStore.id)} onAdd={addProduct} onUpdate={updateProduct} onStock={adjustStock}/>}
-          {activeStore && view === "orders" && <OrdersView stores={stores} costProducts={products} products={products.filter((item) => item.storeId === activeStore.id)} onProducts={() => setView("products")} key={activeStore.id} store={activeStore} orders={orders.filter((item) => item.storeId === activeStore.id)} onAdd={addOrder} onStage={updateOrderStage} onEdit={editOrderDetails} onUpdate={updateOrder} onDelete={deleteOrder} onComplete={completeOrder} onCancel={cancelOrder} />}
+          {activeStore && view === "orders" && <OrdersView onImported={code=>{setFocusCode(code);setView("queue")}} stores={stores} costProducts={products} products={products.filter((item) => item.storeId === activeStore.id)} onProducts={() => setView("products")} key={activeStore.id} store={activeStore} orders={orders.filter((item) => item.storeId === activeStore.id)} onAdd={addOrder} onStage={updateOrderStage} onEdit={editOrderDetails} onUpdate={updateOrder} onDelete={deleteOrder} onComplete={completeOrder} onCancel={cancelOrder} />}
           {activeStore && view === "transactions" && <TransactionsView transactions={transactions.filter((item) => item.storeId === activeStore.id)} categories={storeCategories} store={activeStore} onAdd={() => openTransaction("income")} onEdit={editTransaction} />}
           {activeStore && view === "categories" && <CategoriesView categories={storeCategories} transactions={transactions} store={activeStore} onAdd={() => { setEditingCategory(null); setModal("category"); }} onEdit={(category) => { setEditingCategory(category); setModal("category"); }} onSelect={(category) => setSelectedCategoryId(category.id)} />}
           {view === "stores" && <StoresView products={products} stores={stores} folders={folders} orders={orders} categories={categories} transactions={transactions} onUpdate={updateStore} onDelete={deleteStore} onSaveFolder={saveFolder} onDeleteFolder={deleteFolder} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setView("overview"); }} onAdd={() => setModal("store")} />}
-          {!activeStore && view !== "stores" && <div className="panel rounded-2xl p-10 text-center"><h2 className="text-[18px] font-semibold">Henüz mağaza yok</h2><p className="mt-2 text-[11px] text-[#89939f]">Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.</p><button onClick={() => setModal("store")} className="mt-5 rounded-xl bg-[#2dd4bf] px-4 py-3 text-[11px] font-bold text-[#07110f]">Mağaza oluştur</button></div>}
+          {!ops&&!activeStore && view !== "stores" && <div className="panel rounded-2xl p-10 text-center"><h2 className="text-[18px] font-semibold">Henüz mağaza yok</h2><p className="mt-2 text-[11px] text-[#89939f]">Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.</p><button onClick={() => setModal("store")} className="mt-5 rounded-xl bg-[#2dd4bf] px-4 py-3 text-[11px] font-bold text-[#07110f]">Mağaza oluştur</button></div>}
         </div>
       </div>
 

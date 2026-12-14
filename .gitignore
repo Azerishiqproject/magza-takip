@@ -6,3 +6,8 @@ out
 .DS_Store
 npm-debug.log*
 *.tsbuildinfo
+
+*-debug.log*
+.firebase/
+.preview/
+.next-local/

@@ -1,3 +1,5 @@
+> **Mithra 2.0 yerel test dalı.** Çalıştırma ve güvenlik bilgileri [MITHRA-V2.md](MITHRA-V2.md) içindedir. Aşağıdaki belgeler önceki finans panelini açıklar.
+
 # Mithra — Mağaza Finans Paneli
 
 Shopify mağazaları için çoklu mağaza, gelir/gider, kategori ve kârlılık takibi yapan kompakt Next.js dashboardu.
@@ -48,12 +50,9 @@ Uygulama `http://localhost:3000` adresinde açılır.
 
 Veritabanına bağlanmadan arayüzü denemek için `.env.local` içine `NEXT_PUBLIC_DEMO_MODE=true` ekleyip geliştirme sunucusunu yeniden başlatın. Demo değişiklikleri yalnızca açık oturumda geçerlidir; sayfa yenilenince sıfırlanır. Gerçek veriler için bu değeri kaldırın veya `false` yapın.
 
-## Firebase kurulumu
+## Yerel test
 
-Firebase değişkenleri `.env.local` içinde tanımlıdır. Firebase Console üzerinde:
-
-1. Firestore Database oluşturun.
-2. Kuralları yayınlamak için Firebase CLI ile `firebase deploy --only firestore:rules` çalıştırın.
+Bu dalda yalnızca Firebase emülatörü kullanılır. Canlı bağlantı ayarları kullanılmaz.
 
 Kullanılan koleksiyonlar:
 
@@ -67,8 +66,6 @@ Kullanılan koleksiyonlar:
 Çok ürünlü siparişler `items` listesinde saklanır; her satır ürün kimliği, adet, sipariş anındaki ürün adı ve birim fiyatını içerir. Her ürünün stoğu aynı Firestore transaction içinde güncellenir: satır ekleme/çıkarma ve adet değişikliklerinde yalnızca stok farkı uygulanır. Teslimatta paket toplamı tek gelir kaydı oluşturur. Eski tek ürünlü kayıtlar da okunur; düzenleme sırasında ek ürün seçilerek pakete dönüştürülebilir.
 
 Eski, ürün bağlantısı olmayan siparişler korunur ve otomatik olarak stoktan düşülmez. Düzenleme sırasında ürün seçilirse stok takibine bağlanırlar. Sipariş oluşturulurken stok düşülür, teslimatta ikinci kez düşülmez. İptal veya silme, daha önce düşülmüş stoğu geri ekler; iptal edilmiş siparişin daha sonra silinmesi stok iadesini tekrarlamaz. Ürün adı/fiyatı değişiklikleri mevcut siparişlerin geçmiş bilgilerini değiştirmez. Stok tutarlılığı testleri Firestore transaction davranışını taklit eden yerel test katmanında çalışır.
-
-Mevcut `firestore.rules` tek kullanıcı ve girişsiz kullanım isteğine göre doğrudan erişime açıktır. Uygulama herkese açık bir adreste yayınlanırsa bu kurallar veritabanını da herkese açar; böyle bir durumda kimlik doğrulama veya sunucu taraflı erişim eklenmelidir.
 
 ## Komutlar
 

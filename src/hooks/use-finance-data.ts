@@ -12,7 +12,7 @@ import { applyStockChange, orderStockChanges } from "@/lib/order-stock";
 import { validateProfitSettings } from "@/lib/profitability";
 import { validMoney } from "@/lib/order-profitability";
 
-export function useFinanceData() {
+export function useFinanceData(enabled=true) {
   const [stores, setStores] = useState<Store[]>(demoStores);
   const [folders, setFolders] = useState<StoreFolder[]>([]);
   const [categories, setCategories] = useState<Category[]>(demoCategories);
@@ -25,7 +25,7 @@ export function useFinanceData() {
   const [isDemo, setIsDemo] = useState(true);
 
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") return;
+    if (!enabled || process.env.NEXT_PUBLIC_DEMO_MODE === "true") return;
     const unsubscribers = [
       onSnapshot(collection(db, "stores"), { includeMetadataChanges: true }, (snapshot) => {
         if (snapshot.metadata.fromCache && snapshot.empty) return;
@@ -53,7 +53,7 @@ export function useFinanceData() {
       }, () => undefined),
     ];
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, []);
+  }, [enabled]);
 
   const addStore = async (store: Omit<Store, "id">) => {
     store = { ...store, name: store.name.trim(), domain: store.domain.trim() };
@@ -124,6 +124,7 @@ export function useFinanceData() {
     if (!isDemo) {
       // Read the server too so records outside the current snapshot are removed.
       const collections = await Promise.all(["orders", "transactions", "categories", "products"].map((name) => getDocs(query(collection(db, name), where("storeId", "==", id)))));
+      if (collections[0].docs.some(row=>row.data().shopifyId)) throw new Error("Bağlı siparişler var. Mağazayı silmek yerine duraklatın.");
       const references = [...collections.flatMap((snapshot) => snapshot.docs.map((item) => item.ref)), doc(db, "stores", id)];
       for (let offset = 0; offset < references.length; offset += 450) {
         const batch = writeBatch(db);

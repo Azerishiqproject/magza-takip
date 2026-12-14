@@ -76,6 +76,8 @@ export interface OrderItem extends OrderItemInput {
 }
 
 export interface Order {
+  shopifyId?: string;
+  code?: string;
   id: string;
   storeId: string;
   customerName: string;
