@@ -236,3 +236,36 @@ test("Webhook endpoints: domain and signature gate, payment amount, location, ca
   for (let i = 0; i < 2; i++) assert.equal((await send("dec.example", mac, "orders/cancelled")).status, 200);
   assert.equal((await db.doc("products/" + product).get()).get("stock"), 4);
 });
+
+test("Only signed messages for the selected line advance its receipt time", async () => {
+  const { POST } = await import("../src/app/api/whatsapp/route");
+  const db = localDb();
+  assert.equal(projectId, "demo-mithra-tests");
+  const secret = randomUUID();
+  const line = String(Date.now());
+  process.env.MITHRA_WA_SECRET = secret;
+  process.env.MITHRA_WA_PHONE_ID = line;
+  const marker = db.doc("meta/waInbound");
+  const before = (await marker.get()).data();
+  const message = { id: randomUUID(), type: "text", text: { body: "Test" } };
+  async function send(number: string, key: string, messages: object[] = [message]) {
+    const value = { metadata: { phone_number_id: number }, messages };
+    const body = JSON.stringify({ entry: [{ changes: [{ field: "messages", value }] }] });
+    const sig = createHmac("sha256", key).update(body).digest("hex");
+    return POST(new Request("http://localhost/api/whatsapp", {
+      method: "POST",
+      headers: { "x-hub-signature-256": "sha256=" + sig },
+      body,
+    }));
+  }
+  assert.equal((await send(line, "wrong")).status, 401);
+  assert.equal((await send("sample", secret)).status, 200);
+  assert.equal((await send(line, secret, [])).status, 200);
+  assert.deepEqual((await marker.get()).data(), before);
+  assert.equal((await send(line, secret)).status, 200);
+  const first = (await marker.get()).data();
+  assert.equal(first?.number, line);
+  assert.ok(first?.at);
+  assert.equal((await send(line, secret)).status, 200);
+  assert.deepEqual((await marker.get()).data(), first);
+});

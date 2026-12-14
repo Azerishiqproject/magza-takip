@@ -15,7 +15,12 @@ export const inbound = z.object({
     .object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) })
     .optional(),
 });
-export async function receive(raw: z.infer<typeof inbound>, manualId?: string, reviewId?: string) {
+export async function receive(
+  raw: z.infer<typeof inbound>,
+  manualId?: string,
+  reviewId?: string,
+  verifiedNumber?: string,
+) {
   const db = localDb(),
     at = new Date().toISOString();
   const key = "wa-" + hash(raw.id),
@@ -23,6 +28,12 @@ export async function receive(raw: z.infer<typeof inbound>, manualId?: string, r
   return db.runTransaction(async (t) => {
     const receipt = await t.get(event);
     if (receipt.exists && (!reviewId || receipt.get("status") !== "review" || reviewId !== key)) return;
+    // Only a new, signed inbound event may mark the configured line as seen.
+    function markInbound() {
+      if (verifiedNumber && !reviewId) {
+        t.set(db.doc("meta/waInbound"), { number: verifiedNumber, at });
+      }
+    }
     const phone = normalizePhone(raw.from ?? "");
     const contact = phone ? (await t.get(db.doc("phoneIndex/" + hash(phone)))).get("code") : null;
     const options = contact
@@ -39,6 +50,7 @@ export async function receive(raw: z.infer<typeof inbound>, manualId?: string, r
     const order = options.find((o) => o.id === target)?.data() as Operation | undefined;
     if (!order || !contact) {
       if (manualId) throw new InputError("Bu numarada seçilen açık sipariş bulunamadı.");
+      markInbound();
       t.create(event, { status: "review", raw });
       t.create(db.doc("reviews/" + key), {
         state: "pending",
@@ -74,6 +86,7 @@ export async function receive(raw: z.infer<typeof inbound>, manualId?: string, r
         message(t, order.id, sampleReply(text, config), "draft", 1);
       if (raw.text && (!config.ai || !config.limit)) updates.attention = true;
     } else if (!loc) updates.attention = true;
+    markInbound();
     t.update(db.doc("orders/" + order.id), updates);
     message(t, order.id, text, "client");
     t.set(event, { orderId: order.id, status: "processed" });

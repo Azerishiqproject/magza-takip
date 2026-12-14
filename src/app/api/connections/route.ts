@@ -33,9 +33,17 @@ function status(rows: Rows) {
   return Object.fromEntries(
     providers.map((kind) => {
       const entry = rows["keys/" + kind];
+      const last = rows["meta/waInbound"];
+      const lastInbound =
+        kind === "wa" && entry && last && last.number === entry.number &&
+        typeof last.at === "string" && typeof entry.at === "string" && last.at >= entry.at
+          ? last.at
+          : undefined;
       return [
         kind,
-        entry ? { at: entry.at, domain: entry.domain, number: entry.number, hasToken: !!entry.token } : null,
+        entry
+          ? { at: entry.at, domain: entry.domain, number: entry.number, hasToken: !!entry.token, lastInbound }
+          : null,
       ];
     }),
   );

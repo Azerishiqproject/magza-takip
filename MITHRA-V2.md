@@ -12,6 +12,12 @@ Bu ortam tek yöneticiyle çalışır. Asıl Mithra Firebase projesine bağlı d
 4. Shopify için ilgili mağaza kartını açın. Mağaza adresini ve imza anahtarını kaydedin. Webhook adresini ilgili mağazadaki sipariş oluşturma ve iptal bildirimlerine tanımlayın. Geçerli imzalı bildirimler pilotta saklanır. Otomatik aktarım kapalıyken siparişler incelemeye düşer. Mağaza seçiciden ilgili mağazayı seçip ürünleri ve stokları hazırlayın.
 5. WhatsApp Business kartı gelen bildirimleri yapılandırır. Meta tarafındaki abonelik ve doğrulama ayrıca yapılır. Giden mesajlar kapalıdır. Müşteriye gönderimden önce yetkilendirme, şablonlar ve izin akışı ayrıca tamamlanmalıdır.
 
+### WhatsApp bildirimini kontrol etme
+
+**Entegrasyonlar → WhatsApp Business → Ortak hat** altında “Kayıtlı” ifadesi bilgilerin saklandığını gösterir. Meta'daki örnek mesaj testi sunucunun erişilebilirliğini sınar. Örneğin telefon kimliği farklıysa müşteri veya sipariş kaydı oluşmaz. İşletme hesabı aboneliğini ayrıca doğrulayın.
+
+Farklı bir telefondan ortak hatta kişisel veri içermeyen bir mesaj gönderin. Sayfayı yenileyin. “Mesaj alındı” yalnızca imzası ve telefon kimliği doğrulanan yeni bir mesaj işlendiğinde görünür. Saat Bakü saatidir. Siparişi olmayan numaralar inceleme listesine düşer. Tekrarlanan bildirimler ve elle eşleştirme bu saati değiştirmez. Bu gösterge sürekli bağlantı garantisi vermez.
+
 ### Teknik bilgiler
 
 Vercel projesi `mithra-operasyon-v2` için özel Blob deposu, `MITHRA_MASTER` ve `MITHRA_ADMIN_HASH` gerekir. Gizli değerleri depoya eklemeyin. Yönetici kodu yüksek entropili rastgele bir değerdir. Kodun SHA-256 özeti sunucuda saklanır. Yönetici kodunu değiştirmek için yalnızca bu özeti yenileyin ve yeniden dağıtın. Ana şifreleme anahtarını değiştirmek eski kayıtların açılmasını engeller. Dağıtım sürümlerini geri almak veri yedeğinin yerini tutmaz.

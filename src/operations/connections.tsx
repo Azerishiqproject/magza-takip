@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { brands, brandKeys, type Brand } from "./model";
 import { dateLabel } from "./client";
 type Kind = Brand | "wa" | "ai";
-type Link = { at: string; number?: string; domain?: string; hasToken: boolean };
+type Link = { at: string; number?: string; domain?: string; lastInbound?: string; hasToken: boolean };
 type Links = Record<Kind, Link | null>;
 const names = (k: Kind) => (k === "ai" ? "OpenAI" : k === "wa" ? "WhatsApp Business" : brands[k].name);
 export function Connections() {
@@ -87,7 +87,9 @@ export function Connections() {
   }
   function badge(kind: Kind) {
     return links?.[kind] ? (
-      kind === "ai" ? (
+      kind === "wa" && links.wa?.lastInbound ? (
+        <span className="tag s3"><Check size={13} /> Mesaj alındı</span>
+      ) : kind === "ai" ? (
         <span className="tag s3">
           <Check size={13} /> Test edildi
         </span>
@@ -153,6 +155,20 @@ export function Connections() {
           </div>
           {k === "wa" ? (
             <>
+              {saved && (
+                <div className="grid gap-1" role="status">
+                  <strong>
+                    {saved.lastInbound
+                      ? "Son gelen mesaj · " + dateLabel(saved.lastInbound) + " (Bakü)"
+                      : "Kayıtlı hattan ilk mesaj bekleniyor"}
+                  </strong>
+                  <small>
+                    Meta’nın örnek bildirimi burada sayılmaz. Başka bir telefondan satış hattına
+                    WhatsApp mesajı gönderip bu sayfayı yenileyin. Eşleşmeyen mesajları inceleme
+                    bölümünde bulabilirsiniz. Otomatik gönderim kapalı.
+                  </small>
+                </div>
+              )}
               <label>
                 Telefon numarası kimliği (Phone Number ID)
                 <input
