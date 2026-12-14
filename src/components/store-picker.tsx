@@ -7,7 +7,7 @@ export function StorePicker({ stores, folders, activeStore, open, onToggle, onCl
   const groups = [...folders.slice().sort((a, b) => a.name.localeCompare(b.name, "tr")), { id: "", name: "Klasörsüz" }];
   return <div className="relative">
     <button onClick={onToggle} aria-expanded={open} aria-label="Mağaza seç" className="flex w-[160px] items-center gap-2 rounded-xl border border-[#28313a] bg-[#11171d] px-3 py-2 text-left hover:border-[#3a474f] sm:w-[200px]">
-      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: activeStore?.color ?? "#2dd4bf" }}/><span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-semibold">{activeStore?.name ?? "Mağaza seçin"}</span><span className="block truncate text-[8px] text-[#65717c]">{activeStore?.domain ?? "Yeni mağaza oluşturun"}</span></span><ChevronDown size={13} className="shrink-0 text-[#6e7882]"/>
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: activeStore?.color ?? "#2dd4bf" }}/><span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-semibold">{activeStore?.name ?? "Mağaza seçin"}</span><span className="block truncate text-[8px] text-[#65717c]">{activeStore ? activeStore.domain || "Alan adı bekleniyor" : "Yeni mağaza oluşturun"}</span></span><ChevronDown size={13} className="shrink-0 text-[#6e7882]"/>
     </button>
     {open && <><button tabIndex={-1} aria-label="Mağaza menüsünü kapat" onClick={onClose} className="fixed inset-0 z-20 cursor-default"/><div className="panel absolute right-0 z-30 mt-2 w-[min(300px,calc(100vw-32px))] rounded-xl p-2 shadow-2xl" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
       <div className="max-h-[55dvh] overflow-y-auto">{groups.map((group) => {

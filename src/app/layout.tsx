@@ -3,11 +3,9 @@ import "@fontsource-variable/manrope";
 import { Toaster } from "sonner";
 import "./globals.css";
 
-
-
 export const metadata: Metadata = {
-  title: "Mithra | Mağaza Finans Yönetimi",
-  description: "Tüm Shopify mağazalarınız için gelir, gider ve kârlılık paneli.",
+  title: "Mithra | Operasyon merkezi",
+  description: "Mağazalar, siparişler ve bağlantılar.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

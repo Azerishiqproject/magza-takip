@@ -16,7 +16,8 @@ import {
   type Settings,
   type Log,
 } from "./model";
-import { command, dateLabel, useRows } from "./client";
+import { Connections } from "./connections";
+import { command, dateLabel, useRows, usePortal } from "./client";
 
 export function ReviewQueue({
   reviews,
@@ -167,6 +168,8 @@ export function Admin({
 }) {
   const [brand, setBrand] = useState<Brand>("BEL");
   const [simulation, show] = useState(false);
+  const pilot = usePortal();
+  if (pilot && view === "connections") return <Connections />;
   if (view === "settings") return <Accounts team={team} />;
   if (view === "connections")
     return (
@@ -228,6 +231,7 @@ export function Admin({
   );
 }
 function SettingsForm({ brand, initial, ai }: { brand: Brand; initial: Settings; ai: boolean }) {
+  const pilot = usePortal();
   const [c, set] = useState(initial),
     [question, ask] = useState("Sabah çatdırmaq olar?"),
     [answer, reply] = useState("");
@@ -256,8 +260,10 @@ function SettingsForm({ brand, initial, ai }: { brand: Brand; initial: Settings;
         body: JSON.stringify({ type: "suggest", brand, text: question }),
       });
       const body = await result.json();
-      if (result.ok) reply(body.answer);
-      else toast.error(body.msg);
+      if (result.ok) {
+        reply(body.answer);
+        window.dispatchEvent(new Event("mithra-refresh"));
+      } else toast.error(body.msg);
     } catch {
       toast.error("İstek başarısız.");
     } finally {
@@ -341,8 +347,9 @@ function SettingsForm({ brand, initial, ai }: { brand: Brand; initial: Settings;
           <>
             <h2>Yanıt denemesi</h2>
             <p className="muted">
-              Örnek yanıt yerel kuralları kullanır. Model testi için sunucuda ayrı bir test anahtarı ve
-              kaydedilmiş AI ayarları gerekir.
+              {pilot
+                ? "Örnek yanıt yerel kuralları kullanır. Model testi için önce OpenAI’ı bağlayın ve otomatik yanıt taslağını açıp kaydedin. Test metni ve kayıtlı ayarlar OpenAI’a iletilir. Kişisel veri girmeyin."
+                : "Örnek yanıt yerel kuralları kullanır. Model testi için sunucuda ayrı bir test anahtarı ve kaydedilmiş AI ayarları gerekir."}
             </p>
             <input
               aria-label="Deneme mesajı"
@@ -358,8 +365,7 @@ function SettingsForm({ brand, initial, ai }: { brand: Brand; initial: Settings;
               {running ? "Hazırlanıyor…" : "Kaydedilen ayarlarla model testi"}
             </button>
             <small>
-              Bugün · {sent + received} token · Tahmini $
-              {((sent * 0.1 + received * 0.5) / 1000000).toFixed(5)}
+              Bugün · {sent + received} token · {sent} giriş / {received} çıkış
             </small>
           </>
         ) : (
@@ -379,6 +385,7 @@ function SettingsForm({ brand, initial, ai }: { brand: Brand; initial: Settings;
   );
 }
 function Accounts({ team }: { team: Member[] }) {
+  const pilot = usePortal();
   const log = useRows<Log>("audit");
   return (
     <section className="ops">
@@ -392,42 +399,46 @@ function Accounts({ team }: { team: Member[] }) {
               <small>{m.role === "admin" ? "Yönetici" : "Çalışan"}</small>
             </div>
           ))}
-          <form
-            className="grid gap-3 mt-5"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              if (await command({ type: "team", ...Object.fromEntries(new FormData(form)) })) form.reset();
-            }}
-          >
-            <h3>Test kullanıcısı ekle</h3>
-            <input aria-label="Ad" className="input" name="name" placeholder="Ad" required />
-            <input
-              aria-label="E-posta"
-              type="email"
-              className="input"
-              name="email"
-              placeholder="E-posta"
-              required
-            />
-            <input
-              aria-label="Parola"
-              className="input"
-              type="password"
-              name="password"
-              placeholder="Test parolası · en az 10 karakter"
-              autoComplete="new-password"
-              minLength={10}
-              required
-            />
-            <select aria-label="Yetki" name="role">
-              <option value="agent">Çalışan</option>
-              <option value="admin">Yönetici</option>
-            </select>
-            <button className="primary">
-              <ShieldCheck size={15} /> Hesap ekle
-            </button>
-          </form>
+          {pilot ? (
+            <p className="muted mt-4">Pilot ortamı tek yönetici hesabıyla çalışır.</p>
+          ) : (
+            <form
+              className="grid gap-3 mt-5"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                if (await command({ type: "team", ...Object.fromEntries(new FormData(form)) })) form.reset();
+              }}
+            >
+              <h3>Test kullanıcısı ekle</h3>
+              <input aria-label="Ad" className="input" name="name" placeholder="Ad" required />
+              <input
+                aria-label="E-posta"
+                type="email"
+                className="input"
+                name="email"
+                placeholder="E-posta"
+                required
+              />
+              <input
+                aria-label="Parola"
+                className="input"
+                type="password"
+                name="password"
+                placeholder="Test parolası · en az 10 karakter"
+                autoComplete="new-password"
+                minLength={10}
+                required
+              />
+              <select aria-label="Yetki" name="role">
+                <option value="agent">Çalışan</option>
+                <option value="admin">Yönetici</option>
+              </select>
+              <button className="primary">
+                <ShieldCheck size={15} /> Hesap ekle
+              </button>
+            </form>
+          )}
         </div>
         <div className="box">
           <h2>Son işlemler</h2>

@@ -1,3 +1,5 @@
+import { authorized, cloud } from "@/operations/server/session";
+import { readRows } from "@/operations/server/vault";
 import { testAssistant } from "@/operations/server/assistant";
 import { z, ZodError } from "zod";
 import { localAuth, localDb, InputError, audit } from "@/operations/server/db";
@@ -51,11 +53,14 @@ const action = z.discriminatedUnion("type", [
 ]);
 const json = (msg: string, status = 200) => Response.json({ msg }, { status });
 export async function POST(req: Request) {
+  if (cloud && !authorized(req)) return json("Oturum gerekli.", 401);
   const db = localDb(),
-    auth = localAuth();
-  const user = await auth
-    .verifyIdToken((req.headers.get("authorization") ?? "").replace(/^Bearer /, ""))
-    .catch(() => null);
+    auth = cloud ? null : localAuth();
+  const user = !auth
+    ? { name: "Yönetici", role: "admin", uid: "owner" }
+    : await auth
+        .verifyIdToken((req.headers.get("authorization") ?? "").replace(/^Bearer /, ""))
+        .catch(() => null);
   if (!user || !["admin", "agent"].includes(user.role)) return json("Oturum gerekli.", 401);
   const actor = user.name || user.uid,
     admin = user.role === "admin";
@@ -65,11 +70,14 @@ export async function POST(req: Request) {
       return json("Yönetici yetkisi gerekli.", 403);
     switch (a.type) {
       case "suggest": {
-        if (!process.env.MITHRA_PREVIEW_AI_KEY) return json("Test anahtarı tanımlı değil.", 409);
-        const answer = await testAssistant(a.brand, a.text, actor, process.env.MITHRA_PREVIEW_AI_KEY, fetch);
+        const token = cloud ? (await readRows())["keys/ai"]?.token : process.env.MITHRA_PREVIEW_AI_KEY;
+        if (typeof token !== "string" || !token)
+          return json("Entegrasyonlardan OpenAI anahtarını bağlayın.", 409);
+        const answer = await testAssistant(a.brand, a.text, actor, token, fetch);
         return Response.json({ answer });
       }
       case "team": {
+        if (!auth) return json("Pilot tek yöneticili.", 403);
         const u = await auth.createUser({ email: a.email, password: a.password, displayName: a.name });
         await auth.setCustomUserClaims(u.uid, { role: a.role });
         const b = db.batch();
@@ -96,6 +104,7 @@ export async function POST(req: Request) {
         break;
       }
       case "simulate": {
+        if (cloud) return json("Simülasyon kapalı.", 403);
         const result = await ingest(
           {
             brand: a.brand,
@@ -146,6 +155,7 @@ export async function POST(req: Request) {
           break;
         }
         if (a.op === "location" || a.op === "reply") {
+          if (cloud) return json("Simülasyon kapalı.", 403);
           const o = (await ref.get()).data() as Operation;
           if (!o?.customerId || o.status !== "active") throw new InputError("Aktif sipariş gerekli.");
           const phone = (await db.doc("customers/" + o.customerId).get()).get("phone");

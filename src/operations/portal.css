@@ -1,0 +1,131 @@
+.mithra-logo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  letter-spacing: 0.2em;
+  font-size: 16px;
+  font-weight: 800;
+}
+.portal-login {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 18px;
+  background-size: 32px 32px;
+}
+.portal-login .box {
+  width: min(100%, 410px);
+  padding: clamp(22px, 5vw, 38px);
+  box-shadow: 0 30px 90px #0006;
+  background: linear-gradient(148deg, #18262c, #10161d 58%);
+  border-color: #2a3a43;
+  border-radius: 22px;
+}
+.portal-login .input,
+.portal-login .primary {
+  min-height: 44px;
+}
+.pilot .connect-grid {
+  display: grid;
+  gap: 15px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+}
+.pilot .connect-grid > .box {
+  padding: clamp(16px, 2vw, 27px);
+}
+.pilot .connect-ai {
+  border-color: #28534f;
+  background: linear-gradient(135deg, #132825 0%, #10171d 52%);
+}
+.pilot .link-icon {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  background: #143b34;
+  color: #67e8ce;
+}
+.pilot .connect-grid label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.pilot .connect-grid .input {
+  font-size: 13px;
+  font-weight: 500;
+}
+.pilot .provider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  list-style: none;
+}
+.pilot .provider-row::-webkit-details-marker {
+  display: none;
+}
+.pilot .provider-row svg {
+  color: #93a1ac;
+}
+.pilot details[open] > .provider-row svg {
+  transform: rotate(180deg);
+}
+.pilot details {
+  border-top: 1px solid #26313b;
+}
+.pilot .connect-url {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0a1117;
+  border-radius: 9px;
+  padding: 9px;
+  gap: 8px;
+  word-break: break-all;
+  font-size: 11px;
+  color: #afbfd0;
+}
+.pilot .connect-result {
+  padding: 15px;
+  border-radius: 12px;
+  background: #102d2b;
+  color: #a8f7e7;
+}
+@media (max-width: 700px) {
+  .pilot .connect-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pilot .link-icon {
+    height: 32px;
+    width: 32px;
+  }
+  .pilot .tag {
+    font-size: 10px;
+  }
+  .pilot .connect-grid h2 {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 895px) {
+  .mithra-sections > button {
+    padding-block: 7px;
+  }
+  .mithra-sections > p:not(:first-child) {
+    margin-top: 14px;
+  }
+}
+@media (max-height: 780px) {
+  .mithra-sections > button {
+    padding-block: 5px;
+    margin-bottom: 2px;
+  }
+  .mithra-sections > p:not(:first-child) {
+    margin-top: 10px;
+  }
+}

@@ -16,7 +16,11 @@ const app =
   );
 export const db = getFirestore(app);
 export const auth = getAuth(app);
-if (!existing && typeof window !== "undefined") {
+if (
+  !existing &&
+  typeof window !== "undefined" &&
+  ["127.0.0.1", "localhost"].includes(window.location.hostname)
+) {
   connectAuthEmulator(auth, "http://127.0.0.1:9194", { disableWarnings: true });
   connectFirestoreEmulator(db, "127.0.0.1", 8184);
 }

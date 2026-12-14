@@ -12,7 +12,6 @@ import {
   LogOut,
   BarChart3,
   Boxes,
-  ChevronLeft,
   LayoutDashboard,
   Menu,
   PackageCheck,
@@ -62,7 +61,9 @@ export function Sidebar({
   open,
   onClose,
   admin,
+  onLogout,
 }: {
+  onLogout?: () => void;
   admin: boolean;
   view: View;
   setView: (view: View) => void;
@@ -92,7 +93,7 @@ export function Sidebar({
             <X size={17} />
           </button>
         </div>
-        <nav className="flex-1 overflow-y-auto p-3">
+        <nav className="mithra-sections flex-1 overflow-y-auto p-3">
           {admin && (
             <>
               <p className="mb-2 px-3 pt-3 text-[9px] font-bold uppercase tracking-[.18em] text-[#56616c]">
@@ -130,7 +131,8 @@ export function Sidebar({
             Operasyon
           </p>
           {opsNav
-            .filter((_, i) => admin || i < 3)
+            .filter(({ id }, i) => id !== "settings" && (admin || i < 3))
+            .sort((a, b) => Number(b.id === "connections") - Number(a.id === "connections"))
             .map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -146,21 +148,41 @@ export function Sidebar({
             ))}
         </nav>
         <div className="border-t border-[#202831] p-3">
-          <button
-            onClick={() => signOut(auth)}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[11px] text-[#a0afbb] hover:text-white"
-          >
-            <LogOut size={15} />
-            Çıkış <ChevronLeft size={12} className="ml-auto rotate-180" />
-          </button>
+          <div className="flex items-center justify-between">
+            {admin && (
+              <button
+                onClick={() => {
+                  setView("settings");
+                  onClose();
+                }}
+                className={
+                  "flex grow items-center gap-3 rounded-lg px-3 py-2.5 text-[11px] " +
+                  (view === "settings" ? "bg-[#172822] text-[#68e1d1]" : "text-[#77818c] hover:text-white")
+                }
+              >
+                <Settings size={15} />
+                Ayarlar
+              </button>
+            )}
+            <button
+              aria-label="Çıkış yap"
+              onClick={() => (onLogout ? onLogout() : signOut(auth))}
+              className="flex items-center gap-1 rounded-lg px-2 py-2.5 text-[11px] text-[#a0afbb] hover:text-white"
+            >
+              <LogOut size={15} />
+              Çıkış
+            </button>
+          </div>
           <div className="mt-2 flex items-center gap-3 rounded-xl bg-[#121920] p-3">
             <div className="grid h-8 w-8 place-items-center rounded-full bg-[#26323b] text-[10px] font-bold text-[#bfc8cf]">
-              M
+              {onLogout ? "MA" : "M"}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-[10px] font-semibold">{auth.currentUser?.displayName}</p>
+              <p className="truncate text-[10px] font-semibold">
+                {onLogout ? "Mithra Admin" : auth.currentUser?.displayName}
+              </p>
               <p className="truncate text-[9px] text-[#65717c]">
-                {admin ? "Yönetici" : "Çalışan"} · Yerel test
+                {admin ? "Yönetici" : "Çalışan"} · {onLogout ? "Pilot" : "Yerel test"}
               </p>
             </div>
           </div>

@@ -12,11 +12,13 @@
     "preview:db": "firebase emulators:start --only firestore,auth --config firebase.preview.json --project demo-mithra-v2",
     "preview:seed": "node --import ./scripts/preview-env.mjs --import tsx scripts/seed.ts",
     "preview:web": "node --import ./scripts/preview-env.mjs ./node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 3184",
+    "test:pilot": "node --import tsx --test tests/pilot.test.ts",
     "test:ops": "MITHRA_OPS_TEST=1 node --import ./scripts/preview-env.mjs --import tsx --test tests/operations.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
     "@hookform/resolvers": "^5.2.1",
+    "@vercel/blob": "^2.9.0",
     "date-fns": "^4.1.0",
     "firebase": "^12.1.0",
     "firebase-admin": "^13.10.0",

@@ -27,7 +27,7 @@ import {
   type Chat,
   type Review,
 } from "./model";
-import { command, dateLabel, fold, useRows } from "./client";
+import { command, dateLabel, fold, useRows, usePortal } from "./client";
 import { Admin, ReviewQueue, Simulate } from "./admin";
 
 type Nav = (v: OpsView, code?: string) => void;
@@ -85,6 +85,7 @@ type Data = {
   settings: (Settings & { id: Brand })[];
 };
 function Desk(d: Data) {
+  const pilot = usePortal();
   const { view, admin, navigate, orders, customers, reviews, team, chats } = d;
   const crm = view === "clients",
     chat = view === "chat";
@@ -134,11 +135,15 @@ function Desk(d: Data) {
             {crm
               ? "Tüm mağazalarda tek müşteri kodu"
               : chat
-                ? "Örnek görüşmeler · Dışarıya mesaj gönderilmez"
-                : "Dört mağazanın Shopify siparişleri · Örnek veriler"}
+                ? pilot
+                  ? "Ortak hat · Dışarıya mesaj gönderilmez"
+                  : "Örnek görüşmeler · Dışarıya mesaj gönderilmez"
+                : pilot
+                  ? "Shopify · Dört mağaza · Pilot kayıtları"
+                  : "Dört mağazanın Shopify siparişleri · Örnek veriler"}
           </p>
         </div>
-        {view === "queue" && admin && (
+        {view === "queue" && admin && !pilot && (
           <button className="primary" onClick={() => setAdding(true)}>
             + Test siparişi
           </button>
@@ -369,6 +374,7 @@ function Detail({
   chats: Chat[];
   config: Settings;
 }) {
+  const pilot = usePortal();
   const [text, setText] = useState(""),
     [busy, setBusy] = useState(false);
   const active = o.status === "active",
@@ -440,7 +446,7 @@ function Detail({
                 </div>
               ))}
             </div>
-            {active && !blocked && (
+            {active && !blocked && !pilot && (
               <>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -549,7 +555,7 @@ function Detail({
                 {o.paused && !o.attention ? "Otomasyona dön" : "Devral"}
               </button>
             </div>
-            {admin && (
+            {admin && !pilot && (
               <div className="simulation">
                 <small>Gelen mesajı dene</small>
                 <button onClick={() => act("reply")}>Yanıt geldi</button>

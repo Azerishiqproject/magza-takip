@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { PortalData } from "@/operations/client";
+import { pilotFinance } from "@/operations/finance-client";
+import { useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { eachDayOfInterval, endOfDay, format, startOfDay, startOfMonth, startOfWeek, startOfYear, subDays } from "date-fns";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Download, Layers3, Pencil, Plus, Search, TrendingUp, WalletCards, X } from "lucide-react";
@@ -36,9 +38,11 @@ function getRange(period: Period, customStart: string, customEnd: string) {
   return [startOfMonth(now), endOfDay(now)];
 }
 
-export function Dashboard({admin}:{admin:boolean}) {
-  const { stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder } = useFinanceData(admin);
-  const [view, setView] = useState<View>("queue");
+export function Dashboard({admin,onLogout,initialView}:{admin:boolean;onLogout?:()=>void;initialView?:View}) {
+  const portal=useContext(PortalData);
+  const local=useFinanceData(admin && !portal);
+  const { stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder } = portal?pilotFinance(portal):local;
+  const [view, setView] = useState<View>(initialView??"queue");
   const ops=opsNav.find(row=>row.id===view);
   const [focusCode,setFocusCode]=useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -95,19 +99,20 @@ export function Dashboard({admin}:{admin:boolean}) {
 
   return (
     <main className="flex min-h-screen max-w-full overflow-x-hidden">
-      <Sidebar admin={admin} view={view} setView={next=>{setFocusCode("");setView(next)}} open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <Sidebar onLogout={onLogout} admin={admin} view={view} setView={next=>{setMobileOpen(false);setStorePicker(false);setFocusCode("");setView(next)}} open={mobileOpen} onClose={() => setMobileOpen(false)} />
       <div className="min-w-0 max-w-full flex-1 overflow-x-hidden">
         <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-[#202831] bg-[#0a0e12]/95 px-4 backdrop-blur md:px-6">
           <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><p className="text-[9px] uppercase tracking-[.14em] text-[#66717c]">{ops?"Mithra Operasyon":"Mithra Finans"}</p><h1 className="text-[13px] font-semibold">{ops?ops.label:view === "overview" ? "Genel bakış" : view === "products" ? "Ürünler ve stok" : view === "orders" ? "Siparişler" : view === "transactions" ? "İşlemler" : view === "categories" ? "Kategoriler" : "Mağazalar"}</h1></div></div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full border border-[#55482d] bg-[#292415] px-2.5 py-1 text-[10px] text-[#efc977]">Yerel test</span>{!ops&&isDemo && <span className="hidden rounded-full border border-[#42514c] bg-[#17231f] px-2.5 py-1 text-[9px] font-semibold text-[#73caba] sm:block">DEMO VERİSİ</span>}
+            <span className="rounded-full border border-[#55482d] bg-[#292415] px-2.5 py-1 text-[10px] text-[#efc977]">{portal?"Pilot":"Yerel test"}</span>{!ops&&isDemo && <span className="hidden rounded-full border border-[#42514c] bg-[#17231f] px-2.5 py-1 text-[9px] font-semibold text-[#73caba] sm:block">DEMO VERİSİ</span>}
             {!ops&&<StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}
 
           </div>
         </header>
 
         <div className="mx-auto max-w-[1500px] p-4 md:p-6">
-          {ops&&<Operations admin={admin} view={ops.id} focusCode={focusCode} navigate={(v,c)=>{setView(v);setFocusCode(c??"")}}/>}
+          {portal&&<div className="mb-4 text-[11px] text-[#9aabba]">Pilot verileri · Mevcut finans kayıtlarından ayrı · WhatsApp gönderimi kapalı</div>}
+          {ops&&<div className={portal && view==="connections"?"ops pilot":""}><Operations admin={admin} view={ops.id} focusCode={focusCode} navigate={(v,c)=>{setView(v);setFocusCode(c??"")}}/></div>}
           {activeStore && view === "overview" && <Overview insightCard={<OverviewInsightCard stores={stores} products={products} orders={orders} store={activeStore} categories={categories} transactions={storeTransactions} onOpenRoas={() => setRoasOpen(true)}/>} profitabilityPanel={<ProfitabilityPanel products={products} onProducts={() => { setRoasOpen(false); setView("products"); }} periodLabel={`${format(getRange(period, customStart, customEnd)[0], "dd.MM.yyyy")} – ${format(getRange(period, customStart, customEnd)[1], "dd.MM.yyyy")}`} orders={orders} open={roasOpen} onOpenChange={setRoasOpen} store={activeStore} stores={stores} categories={categories} transactions={storeTransactions} periodTransactions={periodTransactions} onSelect={setActiveStoreId} onSave={(profitSettings) => updateStore(activeStore.id, { profitSettings })}/>} activeStore={activeStore} period={period} setPeriod={setPeriod} customStart={customStart} customEnd={customEnd} setCustomStart={setCustomStart} setCustomEnd={setCustomEnd} totalIncome={totalIncome} totalExpense={totalExpense} profit={profit} margin={margin} chartData={chartData} transactions={storeTransactions} categories={storeCategories} openTransaction={openTransaction} onEditTransaction={editTransaction} onChartSelect={(date, type, granularity) => setChartDetail({ date, type, granularity })} />}
           {activeStore && view === "products" && <ProductsView key={activeStore.id} store={activeStore} stores={stores} allProducts={products} products={products.filter((item) => item.storeId === activeStore.id)} onAdd={addProduct} onUpdate={updateProduct} onStock={adjustStock}/>}
           {activeStore && view === "orders" && <OrdersView onImported={code=>{setFocusCode(code);setView("queue")}} stores={stores} costProducts={products} products={products.filter((item) => item.storeId === activeStore.id)} onProducts={() => setView("products")} key={activeStore.id} store={activeStore} orders={orders.filter((item) => item.storeId === activeStore.id)} onAdd={addOrder} onStage={updateOrderStage} onEdit={editOrderDetails} onUpdate={updateOrder} onDelete={deleteOrder} onComplete={completeOrder} onCancel={cancelOrder} />}

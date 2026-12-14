@@ -1,6 +1,26 @@
-# Mithra 2.0 • Yerel operasyon önizlemesi
+# Mithra 2.0
 
-Bu dal yalnızca deneme içindir. Yerel oturum açma kısayolları, örnek mağazalar ve sahte telefonlar içerir. Canlı dağıtım için kullanmayın. Orijinal Vercel ortamı, stok ve finans kayıtları taşınmadı. Güvenlik kuralları yalnızca emülatörde denendi. Ana projenin Firebase ortam dosyalarını buraya kopyalamayın. Firebase konsolunda kural yayımlamayın.
+## Vercel pilotu
+
+[Pilot panelini aç](https://mithra-operasyon-v2.vercel.app) · [Doğrudan Entegrasyonlar’a git](https://mithra-operasyon-v2.vercel.app/?view=connections)
+
+Bu ortam tek yöneticiyle çalışır. Asıl Mithra Firebase projesine bağlı değildir. Genel bakış, ürünler, siparişler, kategoriler, raporlar ve mağazalar yalnızca pilot verilerini gösterir. Eski finans verileri taşınmadı. Üretim kayıtlarıyla otomatik eşitleme yoktur.
+
+1. Yönetici giriş kodunuzu kullanın. Sol menüden **Operasyon → Entegrasyonlar** bölümüne gidin.
+2. OpenAI kartına kendi API anahtarınızı girin ve **Test et ve kaydet** düğmesine basın. Örnek istek API bakiyesini kullanır. Ekranda Azerbaycanca yanıtı ve test durumunu kontrol edin. Başarısız bir deneme kayıtlı anahtarı değiştirmez.
+3. **AI asistanı** sayfasından mağazayı seçin. Kişisel bilgileri çıkarılmış örnekler ekleyin. Taslakları açıp kaydedin ve model testini çalıştırın. Yeni siparişlere ve müşterilere otomatik OpenAI çağrısı yapılmaz.
+4. Shopify için ilgili mağaza kartını açın. Mağaza adresini ve imza anahtarını kaydedin. Webhook adresini ilgili mağazadaki sipariş oluşturma ve iptal bildirimlerine tanımlayın. Geçerli imzalı bildirimler pilotta saklanır. Otomatik aktarım kapalıyken siparişler incelemeye düşer. Mağaza seçiciden ilgili mağazayı seçip ürünleri ve stokları hazırlayın.
+5. WhatsApp Business kartı gelen bildirimleri yapılandırır. Meta tarafındaki abonelik ve doğrulama ayrıca yapılır. Giden mesajlar kapalıdır. Müşteriye gönderimden önce yetkilendirme, şablonlar ve izin akışı ayrıca tamamlanmalıdır.
+
+### Teknik bilgiler
+
+Vercel projesi `mithra-operasyon-v2` için özel Blob deposu, `MITHRA_MASTER` ve `MITHRA_ADMIN_HASH` gerekir. Gizli değerleri depoya eklemeyin. Yönetici kodu yüksek entropili rastgele bir değerdir. Kodun SHA-256 özeti sunucuda saklanır. Yönetici kodunu değiştirmek için yalnızca bu özeti yenileyin ve yeniden dağıtın. Ana şifreleme anahtarını değiştirmek eski kayıtların açılmasını engeller. Dağıtım sürümlerini geri almak veri yedeğinin yerini tutmaz.
+
+Pilot verisi tek bir şifreli nesneye sürüm kontrolüyle kaydedilir. Kalıcı işletme kullanımından önce yedekleme, geri yükleme, çok kullanıcılı yetki ve veri hacmi için ayrı planlama gerekir. `npm run test:pilot` gerçek hizmetlere istek göndermeden şifrelemeyi, stok işlemlerini ve model istemcisini sınar.
+
+## Yerel önizleme
+
+Yerel oturum açma kısayolları, örnek mağazalar ve sahte telefonlar yalnızca emülatör içindir. Ana projenin Firebase ortam dosyalarını buraya kopyalamayın. Firebase konsolunda kural yayımlamayın.
 
 ## Çalıştırma
 

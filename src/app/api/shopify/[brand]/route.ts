@@ -1,3 +1,5 @@
+import { cloud } from "@/operations/server/session";
+import { readRows } from "@/operations/server/vault";
 import { brandSchema } from "@/operations/model";
 import { parseOrder, signatureOK, cancelShape } from "@/operations/server/shopify";
 import { finish, ingest, keyFor } from "@/operations/server/orders";
@@ -6,9 +8,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ brand: 
   const key = brandSchema.safeParse((await params).brand);
   if (!key.success) return new Response(null, { status: 404 });
   const brand = key.data;
-  const domain = process.env["MITHRA_" + brand + "_SHOP"];
-  const secret = process.env["MITHRA_" + brand + "_SECRET"];
-  if (!secret || !domain) return new Response(null, { status: 503 });
+  const link = cloud ? (await readRows())["keys/" + brand] : null;
+  const domain = cloud ? link?.domain : process.env["MITHRA_" + brand + "_SHOP"];
+  const secret = cloud ? link?.secret : process.env["MITHRA_" + brand + "_SECRET"];
+  if (typeof secret !== "string" || !secret || !domain) return new Response(null, { status: 503 });
   const body = Buffer.from(await req.arrayBuffer());
   if (
     req.headers.get("x-shopify-shop-domain") !== domain ||

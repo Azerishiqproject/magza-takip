@@ -1,12 +1,17 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { collection, onSnapshot, query, orderBy, limit, where } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { toast } from "sonner";
 
+export const PortalData = createContext<Record<string, unknown[]> | null>(null);
+export function usePortal() {
+  return useContext(PortalData) !== null;
+}
 export function useRows<T>(name: string, enabled = true) {
+  const portal = useContext(PortalData);
   const [rows, setRows] = useState<T[]>([]);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || portal) return;
     const ref = collection(db, name);
     const source =
       name === "audit"
@@ -19,8 +24,8 @@ export function useRows<T>(name: string, enabled = true) {
       (s) => setRows(s.docs.map((d) => ({ ...d.data(), id: d.id }) as T)),
       () => toast.error("Veri okunamadı · " + name),
     );
-  }, [name, enabled]);
-  return rows;
+  }, [name, enabled, portal]);
+  return portal ? (enabled ? ((portal[name] ?? []) as T[]) : []) : rows;
 }
 export async function command(action: Record<string, unknown>) {
   try {
@@ -35,6 +40,7 @@ export async function command(action: Record<string, unknown>) {
       toast.error(result.msg);
       return false;
     }
+    window.dispatchEvent(new Event("mithra-refresh"));
     toast.success(result.msg);
     return true;
   } catch {
