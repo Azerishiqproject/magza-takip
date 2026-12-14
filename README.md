@@ -1,125 +1,98 @@
-> **Mithra 2.0 yerel test dalı.** Çalıştırma ve güvenlik bilgileri [MITHRA-V2.md](MITHRA-V2.md) içindedir. Aşağıdaki belgeler önceki finans panelini açıklar.
+# Mithra V2 · Geliştirme ve devir rehberi
 
-# Mithra — Mağaza Finans Paneli
+**Dal** `develop/mithra-v2` · **Durum** Geliştirme pilotu · **Son kontrol** 14 Aralık 2026
 
-Shopify mağazaları için çoklu mağaza, gelir/gider, kategori ve kârlılık takibi yapan kompakt Next.js dashboardu.
+Mithra tek satış destek hattını paylaşan BelviaMed, Sibotes, DeCobra ve Velora mağazalarının siparişlerini yönetir. Hedef, Shopify siparişinden teslimata kadar süreci mevcut finans menüsünü koruyarak Mithra'dan izlemektir. Günde toplam 10–20 sipariş bekleniyor.
 
-## Özellikler
+**Gerçek müşterilere otomatik WhatsApp mesajı gönderilmiyor.** Satış hattından gelen iki deneme mesajı WhatsApp Web'de görüldü. Mithra sunucusuna bu mesajlar için bildirim ulaşmadı. Dört Shopify mağazasının canlı bağlantıları henüz yapılmadı.
 
-- Sağ üstten klasörlere göre mağaza seçme ve yeni mağaza oluşturma
-- İsteğe bağlı mağaza klasörleri oluşturma, yeniden adlandırma ve mağazaları klasörler arasında taşıma
-- Mağaza bilgilerini düzenleme, duraklatma ve onay ekranıyla bağlı kayıtlarıyla birlikte silme
-- Klasör silindiğinde içindeki mağazaları koruyup klasörsüz gruba taşıma
-- Mağaza bazında özel gelir/gider kategorileri
-- Manuel gelir ve gider kaydı
-- İşlemler ve son hareketler listesinden kayıt düzenleme; siparişe bağlı tutarları siparişle birlikte güncelleme
-- Mağaza bazında ürün adı, ürün kodu, satış fiyatı, alış fiyatı ve başlangıç stoğu oluşturma
-- Stok ekleme/azaltma, az stok ve tükenen ürün filtreleri, satışa açık/kapalı ürün yönetimi
-- Ürün bazında ve mağaza toplamında stokta bağlı para; tüm mağazaların para birimine göre ayrı stok değeri dökümü
-- Müşteri, ürün ve adet seçerek sipariş oluşturma; “Ürün ekle” ile tek siparişte birden fazla ürün/paket (bundle) oluşturma
-- Ürün satırlarını ekleme/çıkarma, satır ve paket toplamını otomatik hesaplama; paket indirimi için sipariş tutarını değiştirme
-- Sipariş oluşturulunca stoktan düşme; ürün/adet düzenlenince stok farkını uygulama
-- İptal veya silmede daha önce düşülen stoğu yalnızca bir kez geri ekleme; teslimatta tekrar stok düşmeme
-- Sipariş, stok ve bağlı finans kayıtlarını Firestore transaction ile birlikte güncelleme; yetersiz stokta siparişi engelleme
-- Aktif, tamamlanan ve iptal edilen siparişlerin bilgilerini düzenleme; tamamlanan siparişin gelir/kargo kayıtlarını eş zamanlı güncelleme
-- Onay ekranıyla sipariş ve ona bağlı gelir/kargo kayıtlarını birlikte silme
-- İletişim, geri dönüş, konum/kargo ve teslimat aşamalarını adım adım takip etme
-- Teslim edilen sipariş gelirini ve kargo giderini finans raporlarına otomatik aktarma
-- İptal edilen siparişlerde kargo masrafını isteğe bağlı olarak giderlere işleme
-- Günlük, haftalık, aylık, yıllık ve özel tarih aralığı filtreleri
-- Net kâr, toplam gelir, toplam gider ve kâr marjı metrikleri
-- Gelir/gider zaman grafiği ve kategori dağılımı
-- Mağazalar bölümünde tüm mağazaların veya seçilen klasörün satış/gelir, gider ve net kâr-zarar raporu
-- Rapora mağaza dahil etme/çıkarma; aktif/duraklatılmış mağaza, tarih ve kategori filtreleri
-- Gelir kaydı oluşmadan günlük sipariş sayısını gösteren “Satış adedi” grafiği; sipariş durumu ve iptal filtreleri
-- Yalnızca gelir, gider veya net sonuç gösteren zaman, mağaza, klasör ve kategori grafikleri; ayrıntılı toplam tabloları
-- Aynı ad ve türdeki mağaza kategorilerini birleştirme; farklı para birimlerini ayrı raporlama
-- Ayrı Raporlar / Mağazalarım görünümleri; mağaza arama ve tek Yönet ekranından düzenleme, duraklatma, klasör değiştirme ve silme
-- Responsive masaüstü/mobil arayüz
-- Firebase Firestore gerçek zamanlı veri katmanı
-- Firebase erişilemezse otomatik demo veri modu
+[İş akışı, kalan işler ve kabul testleri](PLAN.md) · [Teknik kurulum](MITHRA-V2.md) · [Mevcut finans işlevleri](docs/FINANS.md) · [Pilot bağlantı ekranı](https://mithra-operasyon-v2.vercel.app/?view=connections)
 
-## Çalıştırma
+## Devralan geliştirici nereden başlamalı?
+
+1. Bu dalı ayrı dizine indirin. Aşağıdaki yerel denemeyi anahtar kullanmadan çalıştırın.
+2. [PLAN.md](PLAN.md) içindeki beş durumu ve örnek siparişi takip edin. Şu anki ekranların farklı davrandığı noktalar tabloda belirtiliyor.
+3. İlk teknik araştırma, WhatsApp Business içindeki kişi **Ad** ve **Soyad** alanlarının desteklenen bir yöntemle yazılabildiğini göstermektir. Bununla birlikte gerçek hattın Cloud API bağlantısını planlayın. İkisi ayrı kabul testleridir.
+
+| Ortam | Veri ve erişim |
+|---|---|
+| [Mevcut finans uygulaması](https://mithramanagment.vercel.app/) · `main` | Mevcut Firestore kayıtlarını kullanır. V2 ile otomatik veri eşitlemesi yoktur. |
+| [Vercel pilotu](https://mithra-operasyon-v2.vercel.app/) | Ayrı proje, tek yönetici, özel Vercel Blob içinde şifreli veri. Entegrasyonlar burada yönetilir. Pilot işlemleri gerçek pilot verisini değiştirir. |
+| [Yerel önizleme](http://127.0.0.1:3184) | Firestore ve Auth emülatörleri, sahte müşteri ve siparişler, yönetici ve çalışan rolleri. Gerçek gönderim yok. |
+
+Bu dalın başlangıcı `main` üzerindeki `3eaf0d7` kaydıdır. V2 geçmişi `65f27bb` ile operasyon önizlemesini, `f7297de` ile pilot ve bağlantıları, `14379c8` ile imzalı mesaj göstergesini içerir. Ana dala birleştirme ve canlıya geçiş ayrıca planlanmalıdır.
+
+## Hedef akış
+
+Shopify'da yeni sipariş → **Wait** → mağazanın üslubuyla WhatsApp'tan konum isteme ve soruları yanıtlama → geçerli konumla **Konum** → adminin kurye kaydıyla **Karqo** → adminin kararıyla **Delivered** veya **Canceled**.
+
+Örnek müşteri *Aysel Əliyeva* için Ad önce `Wait`, konum geldiğinde `Konum` olur. Soyad her adımda `Aysel Əliyeva` kalır. Bu düzen WhatsApp'taki işletme kişi kaydı ve Mithra'daki gösterim için isteniyor. Shopify'daki asıl isim, fatura ve teslimat kayıtları korunur. Kurye sistemine bilgiyi admin elle girer. Ayrıntılar ve eşzamanlı sipariş istisnası [planda](PLAN.md).
+
+## Bugün ne çalışıyor?
+
+| Bölüm | Hazır olan | Tamamlanacak |
+|---|---|---|
+| Mithra | Finans menüsü, sipariş akışı, müşteriler, mesajlar, inceleme, mağaza ayarları ve entegrasyon ekranı | Üretim yetkileri, beş durumun tek biçimde gösterimi ve mevcut finansla kontrollü geçiş |
+| Shopify | Dört mağaza için imza ve alan adı denetimi, oluşturma ve iptal işleyicileri, SKU ve stok kontrolü, yinelenen siparişi önleme | Gerçek mağaza ayarları, webhook abonelikleri, ürün eşleştirme ve canlı doğrulama |
+| Müşteri | Telefon eşleme, dahili müşteri ve sipariş kodları, birden çok açık siparişte inceleme | WhatsApp kişi kaydı oluşturma, ad alanı güncelleme ve eşitleme hatalarını yönetme |
+| WhatsApp | Meta adres doğrulaması, örnek bildirim, işletme hesabı aboneliği ve imzalı mesaj kabulü. Eşleşen konumun işlenmesi yerelde sınandı | Gerçek hattın Cloud API kurulumu, giden mesaj yetkisi, ilk şablon, gönderim ve teslim raporları |
+| Yapay zekâ | OpenAI bağlantı testi, mağaza başına üslup, örnekler, SSS ve günlük bütçe. Otomatik taslaklar bugün kural tabanlı | İzinli sohbet örneklerinin hazırlanması, gerçek müşteri yanıtlarını modele bağlama, güvenli gönderim ve operatöre devir |
+| Kurye ve finans | Elle kurye işareti, teslim ve iptal işlemleri, stok ve finans kuralları | Kurye adımından itibaren yalnız admin yetkisi ve WhatsApp kişi adıyla tutarlılık |
+
+## Yerelde ilk çalıştırma
+
+Node.js 22 LTS veya uyumlu sürüm, npm, Java ve Firebase CLI gerekir. Denenen araçlar Node 23.11, npm 11.6, Java 17 ve Firebase CLI 14.1.0. Mevcut bir kopyada çalışıyorsanız değişiklikleri korumak için aşağıdaki ayrı dizini kullanın.
 
 ```bash
-npm install
-npm run dev
+git clone --branch develop/mithra-v2 https://github.com/Azerishiqproject/magza-takip.git mithra-v2
+cd mithra-v2
+npm ci
+# Firebase CLI kurulu değilse bir kez çalıştırın
+npm install -g firebase-tools@14.1.0
+npm run preview:db
 ```
 
-Uygulama `http://localhost:3000` adresinde açılır.
-
-Veritabanına bağlanmadan arayüzü denemek için `.env.local` içine `NEXT_PUBLIC_DEMO_MODE=true` ekleyip geliştirme sunucusunu yeniden başlatın. Demo değişiklikleri yalnızca açık oturumda geçerlidir; sayfa yenilenince sıfırlanır. Gerçek veriler için bu değeri kaldırın veya `false` yapın.
-
-## Yerel test
-
-Bu dalda yalnızca Firebase emülatörü kullanılır. Canlı bağlantı ayarları kullanılmaz.
-
-Kullanılan koleksiyonlar:
-
-- `stores`: `name`, `domain`, `currency`, `status`, `color`, isteğe bağlı `folderId` ve `profitSettings`
-- `storeFolders`: `name`
-- `categories`: `storeId`, `name`, `type`, `color`
-- `transactions`: `storeId`, `categoryId`, `type`, `title`, `amount`, `date`, `note`
-- `products`: `storeId`, `name`, `sku`, `price`, `purchasePrice`, `stock`, `active`, `createdAt`, `updatedAt`
-- `orders`: `storeId`, `customerName`, `product` (ürün adı), `productId`, `quantity`, `items` (ürün, adet, ad/fiyat bilgileri), `stockDeducted`, `amount`, `stage`, `status`, aşama notları ve kargo bilgisi
-
-Çok ürünlü siparişler `items` listesinde saklanır; her satır ürün kimliği, adet, sipariş anındaki ürün adı ve birim fiyatını içerir. Her ürünün stoğu aynı Firestore transaction içinde güncellenir: satır ekleme/çıkarma ve adet değişikliklerinde yalnızca stok farkı uygulanır. Teslimatta paket toplamı tek gelir kaydı oluşturur. Eski tek ürünlü kayıtlar da okunur; düzenleme sırasında ek ürün seçilerek pakete dönüştürülebilir.
-
-Eski, ürün bağlantısı olmayan siparişler korunur ve otomatik olarak stoktan düşülmez. Düzenleme sırasında ürün seçilirse stok takibine bağlanırlar. Sipariş oluşturulurken stok düşülür, teslimatta ikinci kez düşülmez. İptal veya silme, daha önce düşülmüş stoğu geri ekler; iptal edilmiş siparişin daha sonra silinmesi stok iadesini tekrarlamaz. Ürün adı/fiyatı değişiklikleri mevcut siparişlerin geçmiş bilgilerini değiştirmez. Stok tutarlılığı testleri Firestore transaction davranışını taklit eden yerel test katmanında çalışır.
-
-## Komutlar
+İlk terminal açık kalsın. İkinci terminalde aynı proje dizininde çalıştırın.
 
 ```bash
-npm run lint
-npm run typecheck
+npm run preview:seed
+npm run preview:web
+```
+
+[Önizlemeyi açın](http://127.0.0.1:3184) ve yönetici olarak girin. **Sipariş akışı → Test siparişi** ekranında yeni bir sipariş numarası ve `BEL-01` kullanın. Aynı siparişi tekrar deneyin. Stok yalnız bir kez düşmeli. Tek açık siparişte konum denemesini yapın ve **Kuryeye girdim** adımına geçin. Örnek müşterilerle ayrıntılı senaryo [teknik rehberde](MITHRA-V2.md).
+
+Yerelde `VERCEL` ve `MITHRA_CLOUD` tanımlamayın. Ana uygulamanın `.env.local` dosyasını kopyalamayın. `preview:db` Firestore için 8184 ve Auth için 9194 portunu kullanır. Testler için gerçek API anahtarı gerekmez.
+
+## Kontrol komutları
+
+Üçüncü terminalde, emülatör ve önizleme açıkken çalıştırın.
+
+```bash
 npm test
+npm run test:pilot
+npm run test:ops
+node scripts/preview-check.mjs
+npm run typecheck
+npm run lint
 npm run build
 ```
 
-Shopify siparişlerini otomatik almak için sonraki aşamada sunucu taraflı Shopify Admin API/OAuth entegrasyonu ve webhook işleyicileri eklenmelidir. Shopify erişim anahtarı tarayıcıya konulmamalıdır.
+14 Aralık 2026 kontrolünde 155 finans, 3 pilot ve 7 operasyon testi geçti. Yerel oturum ve yetki kontrolü, tip denetimi, lint ve derleme başarılıydı. Bu sonuçlar canlı WhatsApp ve Shopify teslimatını doğrulamaz.
 
+## Kod haritası
 
-## Mağazalar raporu
+| İş | Başlangıç noktası |
+|---|---|
+| Ortam seçimi ve menü | [page.tsx](src/app/page.tsx), [portal.tsx](src/operations/portal.tsx), [sidebar.tsx](src/components/sidebar.tsx) |
+| Operasyon ekranları ve durum etiketleri | [workspace.tsx](src/operations/workspace.tsx), [model.ts](src/operations/model.ts), [admin.tsx](src/operations/admin.tsx) |
+| Yönetici işlemleri ve yetkiler | [operations API](src/app/api/operations/route.ts), [firestore.rules](firestore.rules) |
+| Bağlantı ayarları | [connections.tsx](src/operations/connections.tsx), [connections API](src/app/api/connections/route.ts) |
+| Shopify ve sipariş | [webhook](src/app/api/shopify/%5Bbrand%5D/route.ts), [ayrıştırma](src/operations/server/shopify.ts), [sipariş, stok ve finans](src/operations/server/orders.ts) |
+| WhatsApp ve AI | [webhook](src/app/api/whatsapp/route.ts), [eşleştirme](src/operations/server/conversation.ts), [bütçe](src/operations/server/assistant.ts), [servis istemcileri](src/operations/server/providers.ts) |
+| Pilot verisi ve oturum | [vault.ts](src/operations/server/vault.ts), [pilot-db.ts](src/operations/server/pilot-db.ts), [session.ts](src/operations/server/session.ts) |
 
-**Mağazalar → Raporlar** günlük satış adediyle açılır. Üstteki **Mağazalar / klasörler** alanından birden fazla mağazayı aynı anda işaretleyebilir, bir klasörün tamamını seçebilir veya arama yapabilirsiniz. Seçili mağazaların grafikleri ve toplamları birlikte hesaplanır. Dönem ve gösterilecek veri yanındaki menülerden belirlenir. **Göster → Gelir ve gider akışı**, Genel bakıştaki gibi yeşil gelir ve kırmızı gider alan grafiğini seçili tüm mağazaların toplamıyla gösterir. Yeşil gelir veya kırmızı gider noktasına tıklayınca o noktayı oluşturan işlemler, mağaza adı, kategori, açıklama, tarih ve toplam tutarla bir modalda açılır. Aylık/yıllık noktalarda seçili tarih aralığına giren kayıtlar listelenir; klavyeyle Enter/Boşluk açar, Escape kapatır. Mağaza/klasör seçimi, dönem, kategori ve mağaza durumu filtreleri bu grafiğe de uygulanır; farklı para birimleri ayrı tutulur. Finans özeti, Gelir, Gider ve Kâr / zarar seçenekleri de tutar grafiğini açar. Grafik yanındaki seçimle zaman, mağaza, klasör veya finans kategorisi karşılaştırmasına geçilir.
+## Devir sınırları
 
-**Filtreler** düğmesi mağaza durumu ve sipariş durumu/finans kategorisi seçeneklerini açar. Ek filtreler kapalıyken de etkin seçimler görünür; **Sıfırla** ile temizlenebilir. Ek filtreleri sıfırlamak ana mağaza seçimini değiştirmez. Ayrıntılı toplamlar **Ayrıntılı tablo** bölümündedir. Farklı para birimleri finans raporunda ayrı hesaplanır; para birimi menüsüyle aralarında geçiş yapılır.
-
-**Satış adedi** gelir kaydı oluşmasını beklemeden siparişleri oluşturuldukları yerel takvim gününe göre sayar. Paket siparişler tek satış sayılır. Varsayılan olarak iptaller hariçtir; filtrelerden iptaller dahil tümü veya belirli bir sipariş durumu seçilebilir. Farklı para birimlerinde satış yapan mağazaların adetleri birlikte sayılır. Bir yıla kadar günlük, daha uzun aralıklarda aylık/yıllık adetler gösterilir.
-
-Finans raporu teslim edilen siparişlerin finans kayıtlarını ve manuel gelir/giderleri kullanır; siparişler ayrıca eklenerek çift sayılmaz. Aynı ad ve türdeki kategoriler birleştirilir. Silinmiş/kategorisiz kayıtlar “Kategorisiz” altında görünür. Kategori seçilirse özet ve grafik yalnızca o kategoriyi kapsar. Uzun tarih aralıkları aylık/yıllık gruplara ayrılır.
-
-Üstteki **Mağaza seç** menüsünde klasörler başlangıçta kapalıdır; klasör adına tıklayarak içindeki mağazaları açabilirsiniz.
-
-**Mağazalarım** bölümünde mağaza arayabilir, mağaza veya klasör oluşturabilirsiniz. Mağazanın **Yönet** düğmesi ad, domain, klasör ve aktif/duraklatılmış durumunu düzenler. Silme işlemi bu ekrandan ayrı onayla başlatılır. Raporlar ile Mağazalarım arasında geçiş yapmak rapor seçimlerini korur.
-
-## Mağaza bazında ROAS ve ürün kârı
-
-ROAS penceresinin içindeki **Mağazalar / klasörler** menüsünden seçimi değiştirebilirsiniz; seçim ana raporla ortak tutulur. Yalnızca seçili mağazaların satış gelirleri ve reklam giderleri toplam ROAS’a girer. Hiç mağaza seçilmediğinde sonuçlar temizlenir ve pencere yeniden seçim için açık kalır. Mağaza durumu filtresine uyan mağazalar seçilebilir.
-
-Toplam kârlılık satış hacmine göre ağırlıklıdır: **9.000 satışta %10 kâr + 1.000 satışta %50 kâr = 10.000 satış, 1.400 kâr ve %14 toplam kârlılık**. Karşılaştırmada her mağazanın **Satış payı** ve kâr marjının altında **Toplama etkisi** gösterilir. Katkı puanı = mağaza kârı / seçili toplam satış × 100; katkı puanlarının toplamı genel kârlılık oranına eşittir. Satışı olmayan mağazaların reklam zararı da toplam kârdan düşülür. Eksik maliyet varsa katkı puanları ve toplam kâr marjı gösterilmez.
-
-**Mağazalar → Raporlar → ROAS ve kârlılık** seçili mağazaları ve rapor dönemini kullanan karşılaştırma penceresini açar. Her mağazanın kayıtlı satış ve reklam kategorileriyle ROAS, ürün kârı ve kâr marjı gösterilir. Üstte toplam satış geliri, reklam harcaması, ürün kârı ve toplam kârlılık oranı bulunur. **Toplam ROAS = toplam satış geliri / toplam reklam harcaması**, **toplam kâr marjı = toplam ürün kârı / toplam satış geliri × 100**; mağaza oranlarının ortalaması alınmaz. Farklı para birimleri ayrı gösterilir. Mağaza durumu filtresi uygulanır; kategori ve sipariş durumu filtreleri bu pencereyi etkilemez. Tüm zamanlar seçildiğinde finans kayıtlarının tarih aralığı kullanılır. Eksik maliyet veya kategori ayarı olan mağazalar belirtilir; bu mağazalar toplamdan çıkarılmaz ve tamamlanamayan sonuçlar çizgiyle gösterilir. Mağaza adına tıklayarak ilgili mağazayı açabilirsiniz.
-
-**Ürünler ve stok** bölümünde her ürüne satış fiyatının yanında **alış fiyatı** girilir. Alış fiyatına kargo ve paket eklenmez. Yeni ürünlerde alış fiyatı zorunludur; eski ürünler düzenlenerek tamamlanabilir. Sıfır maliyet açıkça girilebilir, boş alış fiyatı sıfır kabul edilmez.
-
-**Stokta bağlı para = mevcut stok adedi × güncel alış fiyatı**. Her ürün kartında kendi tutarı, üstte seçili mağazanın toplamı gösterilir. **Tüm mağazalarda stokta bağlı para** bölümünde mağaza dökümü ve para birimi bazında toplam bulunur. Satışa kapalı ürünlerin eldeki stokları da dahildir; arama ve liste filtresi mağaza toplamını değiştirmez. Siparişte stoktan düşülmüş adetler eldeki stoğa eklenmez. Stok veya alış fiyatı değişince tutarlar anında yeniden hesaplanır; ek finans kaydı oluşturulmaz. Pozitif stoğu olup alış fiyatı eksik ürün varsa hesaplanabilen tutar ayrıca gösterilir, tam toplam eksikler tamamlanınca açılır. Stoğu sıfır ürünün bağlı tutarı sıfırdır. Hesap satış fiyatını, kargo veya paket giderini içermez.
-
-Ana sayfadaki **ROAS ve ürün kârı** düğmesi ayrı bir pencere açar. Ayarlardan her mağazanın reklam gideri kategorileri ve satış geliri kaynağı seçilir. Eski ortalama satış fiyatı / maliyet oranı ve paket kargo indirimi artık kullanılmaz.
-
-- Gelir kaynağı varsayılan olarak **Sipariş gelirleri** kategorisidir. Yalnızca seçili dönemin seçili finans kayıtları gelir sayılır; sipariş tutarları ayrıca eklenmez.
-- Her gelir, bağlı olduğu tamamlanmış siparişin ürünlerine eşlenir. **Alış maliyeti = her ürünün stoktaki güncel alış fiyatı × siparişteki adedi**. Aynı veya farklı ürünlerden oluşan paketler desteklenir. Alış fiyatı siparişe kopyalanmaz; stok ekranında fiyat değiştirildiğinde geçmiş siparişlerin hesabı da güncellenir.
-- **AZN siparişlerinde sipariş başına bir kez 4 ₼ kargo + 1 ₼ paket** eklenir. Ürün sayısı kargo tutarını artırmaz veya maliyetten indirim oluşturmaz. Yeni AZN siparişlerinin kayıtlı kargo tutarı da varsayılan 4 ₼ olur. Diğer para birimlerinde siparişte kayıtlı kargo kullanılır; 4 AZN başka para birimine dönüşümsüz uygulanmaz.
-- Bir siparişin seçili dönemde birden fazla gelir kaydı varsa gelirleri toplanır, ürün maliyeti, kargo ve paket bir kez sayılır. Aynı finans kaydının tekrarları gelir veya maliyeti çoğaltmaz.
-- **ROAS = seçili satış geliri / seçili reklam gideri**. Reklam gideri yoksa oran gösterilmez.
-- **Kâr marjı (%) = ürün kârı / seçili sipariş geliri × 100**. Alış maliyeti, kargo, paket ve seçili reklam harcaması düşüldükten sonraki kâr kullanılır. Toplam gelir üzerinden hesaplanır; sipariş yüzdelerinin ortalaması alınmaz. Gelir yoksa veya kâr hesabı eksikse yüzde gösterilmez. Büyük ROAS penceresinde, küçük ROAS kartında ve mağaza karşılaştırmasında yer alır.
-- **Ürün kârı = gelir − satılan ürünlerin alış maliyeti − sipariş kargosu − paket − reklam**. Stok alımları, domain, toplu paket alımları, iptal kargoları ve diğer giderler bu bölüme eklenmez. Ayrı kargo gider kayıtları ikinci kez düşülmez.
-- **Sipariş başa baş ROAS = sipariş geliri / (sipariş geliri − alış maliyeti − kargo − paket)**. Toplam başa baş ROAS da toplam gelir ve toplam katkıyla hesaplanır; sipariş oranlarının aritmetik ortalaması değildir. Katkı sıfır veya negatifse sonlu bir eşik gösterilmez.
-- Ürün bağlantısı olmayan eski siparişlerde açık adet bilgisi (`2 eded`, `1ədəd yastıq`, `2` gibi) okunur. Mağazada tek ürün varsa veya tüm ürün/bedenlerin stok alış fiyatı aynıysa bu güncel fiyat kullanılır; eski kayda rastgele bir beden atanmaz ve stok değiştirilmez. Farklı alış fiyatları varsa ürün eşleştirmesi gerekir. Ürün kimliği olan fakat ürünü silinmiş kayıtlar bu otomatik eşleştirmeye alınmaz.
-- Sipariş bağlantısı olmadan kaydedilmiş manuel satışlarda da açık ürün adedi ve aynı fiyat koşulu kullanılır. `2 eded` tek paket içindeki iki ürün sayılır. `2 Sifaris` gibi kayıtlar yalnızca sipariş sayısı belirttiği için ürün adedi ve gönderilen paket sayısı kullanıcı tarafından onaylanır. Ürün adedi satış tutarından tahmin edilmez.
-- **Eski kayıt eşleştirmeleri** bölümünde ürün/adet ve ayrı paket sayısı kaydedilebilir. Transfer gibi satış olmayan manuel gelirler yalnızca ROAS hesabından çıkarılabilir. Bu seçimler mağazanın `profitSettings.costMappings` alanında ürün kimliği, adet ve paket sayısı veya hariç tutma tercihi olarak tutulur; alış fiyatı kopyalanmaz. Başka mağazadan satılmış eski bir ürün için aynı para birimindeki mağazanın ortak alış fiyatı açıkça seçilebilir. Bu kaynak mağazanın tüm ürünlerinin alış fiyatı aynı olmalıdır; fiyatlar farklılaşırsa maliyet yeniden eşleştirilene kadar kâr gösterilmez. Kaynak mağazanın güncel stok fiyatı kullanılır, stok adedi değişmez. Bedeni belirtilmeyen eski satışlar aynı maliyetli belirli ürünlere (`productIds`) bağlanabilir; bu kimlikler alternatif bedenleri ifade eder, her biri ayrıca satılmış sayılmaz. Yeni bir ürün eklenmesi seçili grubun hesabını değiştirmez. Seçilen ürün silinirse veya alış fiyatları farklılaşırsa maliyet tamamlanana kadar kâr gösterilmez. Sipariş bazında dökümde seçili maliyet kaynağı da gösterilir. Sipariş, ürün stokları ve finans kayıtları değiştirilmez. Kaydedilen eşleştirmeler aynı bölümden düzenlenebilir veya kaldırılabilir.
-- Alış fiyatı, ürün/adet bağlantısı veya gerekli kargo bilgisi eksikse ROAS hesaplanabilir; kâr ve başa baş ROAS eksikler tamamlanana kadar gösterilmez. Eksik kayıtlar pencerede belirtilir.
-
-Pencerede seçili tarih aralığı, ROAS, başa baş eşiği, ürün kârı ve maliyetlerin dökümü bulunur. **Sipariş bazında maliyet ve başa baş ROAS** bölümü her siparişin gelirini, ürün maliyetini, kargosunu, paket giderini ve reklam öncesi katkısını gösterir. Reklam yalnızca dönem toplamından düşülür. Sipariş kartlarında da kargo ve paket dahil maliyet ve başa baş ROAS bulunur.
-
-Ana sayfadaki gider dağılımı kartında **Gider dağılımı / ROAS** düğmeleri bulunur. Küçük ve büyük ROAS görünümü aynı hesaplama fonksiyonunu ve ana sayfanın dönem filtresini kullanır. Tüm mağazaların karşılaştırması büyük pencerenin içindedir. Genel gelir-gider raporları kayıtlı finans işlemlerini kullanmaya devam eder; geçmiş işlem ve sipariş kayıtları yeniden yazılmaz.
+- Kod ve belgeler bu dalda. Müşteri yedekleri, giriş kodları, API anahtarları ve gerçek mesaj dökümleri Git dışında tutulur. Yetkileri proje sahibi kendi hesaplarından verir.
+- Ana sistemin altı uygulama koleksiyonunun yerel dışa aktarımı ve pilotun şifreli kopyası alındı. Pilotun geri yüklenmesi orijinal `MITHRA_MASTER` gerektirir. Geri yükleme tatbikatı bekliyor. Bu kopyalar WhatsApp sohbet yedeği içermez.
+- Eski sohbetler WhatsApp Business'a geçişten sonra telefonda görünmüyor. İşletme sahibiyle yedek durumunu doğrulamadan numarayı silmeyin, yeniden kaydetmeyin ve mevcut oturumu koparmayın.
