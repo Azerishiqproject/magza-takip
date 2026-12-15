@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "./language-provider";
+
 import { BarChart3, Boxes, ChevronLeft, LayoutDashboard, Menu, PackageCheck, ReceiptText, Settings, Shapes, Store, X } from "lucide-react";
 
 export type View = "overview" | "products" | "orders" | "transactions" | "categories" | "stores" | "settings";
@@ -14,37 +16,39 @@ const items = [
 ];
 
 export function MobileMenuButton({ onClick }: { onClick: () => void }) {
-  return <button aria-label="Menüyü aç" className="rounded-lg border border-line p-2 text-muted lg:hidden" onClick={onClick}><Menu size={17} /></button>;
+  const { t } = useI18n();
+  return <button aria-label={t("Menüyü aç")} className="rounded-lg border border-line p-2 text-muted lg:hidden" onClick={onClick}><Menu size={17} /></button>;
 }
 
 export function Sidebar({ view, setView, open, onClose }: { view: View; setView: (view: View) => void; open: boolean; onClose: () => void }) {
+  const { t } = useI18n();
   return (
     <>
-      {open && <button aria-label="Menüyü kapat" onClick={onClose} className="fixed inset-0 z-30 bg-black/60 lg:hidden" />}
+      {open && <button aria-label={t("Menüyü kapat")} onClick={onClose} className="fixed inset-0 z-30 bg-black/60 lg:hidden" />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-[220px] flex-col border-r border-line bg-surface transition-transform lg:sticky lg:top-0 lg:h-dvh lg:shrink-0 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-[68px] items-center justify-between border-b border-line px-5">
           <button onClick={() => setView("overview")} className="flex items-center gap-2.5">
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent text-[12px] font-bold text-on-accent">M</span>
             <span className="text-[14px] font-bold tracking-[.06em]">MITHRA</span>
           </button>
-          <button aria-label="Menüyü kapat" onClick={onClose} className="text-muted lg:hidden"><X size={17} /></button>
+          <button aria-label={t("Menüyü kapat")} onClick={onClose} className="text-muted lg:hidden"><X size={17} /></button>
         </div>
         <nav className="flex-1 p-3">
-          <p className="mb-2 px-3 pt-3 text-[12px] font-bold uppercase tracking-[.06em] text-muted">Yönetim</p>
+          <p className="mb-2 px-3 pt-3 text-[12px] font-bold uppercase tracking-[.06em] text-muted">{t("Yönetim")}</p>
           {items.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => { setView(id); onClose(); }} className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] font-medium transition ${view === id ? "bg-accent-soft text-accent" : "text-muted hover:bg-ink/[.035] hover:text-ink"}`}>
-              <Icon size={15} strokeWidth={1.8} />{label}
+              <Icon size={15} strokeWidth={1.8} />{t(label)}
               {id === "overview" && view === id && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />}
             </button>
           ))}
-          <p className="mb-2 mt-7 px-3 text-[12px] font-bold uppercase tracking-[.06em] text-muted">Raporlama</p>
-          <button onClick={() => setView("overview")} className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] font-medium text-muted hover:bg-ink/[.035] hover:text-ink"><BarChart3 size={15} />Finans raporu</button>
+          <p className="mb-2 mt-7 px-3 text-[12px] font-bold uppercase tracking-[.06em] text-muted">{t("Raporlama")}</p>
+          <button onClick={() => setView("overview")} className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] font-medium text-muted hover:bg-ink/[.035] hover:text-ink"><BarChart3 size={15} />{t("Finans raporu")}</button>
         </nav>
         <div className="border-t border-line p-3">
-          <button onClick={() => { setView("settings"); onClose(); }} aria-current={view === "settings" ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] ${view === "settings" ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}><Settings size={15} />Ayarlar <ChevronLeft size={12} className="ml-auto rotate-180" /></button>
+          <button onClick={() => { setView("settings"); onClose(); }} aria-current={view === "settings" ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] ${view === "settings" ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}><Settings size={15} />{t("Ayarlar ")}<ChevronLeft size={12} className="ml-auto rotate-180" /></button>
           <div className="mt-2 flex items-center gap-3 rounded-lg bg-surface-muted p-3">
             <div className="grid h-8 w-8 place-items-center rounded-full bg-surface-muted text-[12px] font-bold text-ink">MA</div>
-            <div className="min-w-0"><p className="truncate text-[12px] font-semibold">Mithra Admin</p><p className="truncate text-[12px] text-muted">Yönetici hesap</p></div>
+            <div className="min-w-0"><p className="truncate text-[12px] font-semibold">Mithra Admin</p><p className="truncate text-[12px] text-muted">{t("Yönetici hesap")}</p></div>
           </div>
         </div>
       </aside>

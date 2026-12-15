@@ -129,6 +129,12 @@ Ana sayfadaki gider dağılımı kartında **Gider dağılımı / ROAS** düğme
 
 ## Görünüm ve temalar
 
-**Ayarlar → Görünüm** ekranından Açık, Kum veya Gece temasını seçebilirsiniz. Açık varsayılandır. Seçim anında tüm ekranlara, grafiklere ve bildirimlere uygulanır; bu tarayıcıda hatırlanır ve açık sekmeler arasında eşitlenir. Tema tercihi mağaza ve finans kayıtlarına yazılmaz.
+**Ayarlar → Görünüm ve dil** ekranından Açık, Kum veya Gece temasını seçebilirsiniz. Açık varsayılandır. Seçim anında tüm ekranlara, grafiklere ve bildirimlere uygulanır; bu tarayıcıda hatırlanır ve açık sekmeler arasında eşitlenir. Tema tercihi mağaza ve finans kayıtlarına yazılmaz.
 
 Arayüz renkleri `src/app/globals.css` içindeki ortak renk değişkenlerinden gelir. Tema seçenekleri `src/lib/themes.ts` dosyasında tanımlıdır.
+
+## Dil seçimi
+
+**Ayarlar → Görünüm ve dil → Uygulama dili** alanından Türkçe, Azərbaycanca, English veya Русский seçilebilir. Türkçe varsayılandır. Menü, sipariş/stok formları, raporlar, ROAS açıklamaları ve bildirimler anında güncellenir. Tarihler, tutarlar ve yüzdeler seçilen dilin gösterim biçimini kullanır; para birimi değişmez. Tercih bu tarayıcıda saklanır ve açık sekmeler arasında eşitlenir.
+
+Mağaza, ürün, müşteri, klasör ve kategori adları ile kaydedilmiş açıklamalar çevrilmez. Dil seçimi finans verilerini veya hesaplamaları değiştirmez. Çeviri kataloğu `src/lib/translations.ts`, dil/biçimlendirme altyapısı `src/lib/i18n.ts`, `src/lib/language-format.ts` ve `src/components/language-provider.tsx` içindedir. Dinamik mesajlarda `{0}` gibi yer tutucular kullanılır; üç çeviride de aynı yer tutucular korunmalıdır.

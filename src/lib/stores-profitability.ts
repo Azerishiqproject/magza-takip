@@ -17,7 +17,7 @@ export function buildStoresProfitability(selected: Store[], stores: Store[], cat
   const start = new Date(`${range.start}T12:00:00`);
   const end = new Date(`${range.end}T12:00:00`);
   const days = differenceInCalendarDays(end, start);
-  const granularity = days > 366 * 5 ? "year" : days > 92 ? "month" : "day";
+  const granularity: "day" | "month" | "year" = days > 366 * 5 ? "year" : days > 92 ? "month" : "day";
   const dates = granularity === "year" ? eachYearOfInterval({ start, end }) : granularity === "month" ? eachMonthOfInterval({ start, end }) : eachDayOfInterval({ start, end });
   const idLength = granularity === "year" ? 4 : granularity === "month" ? 7 : 10;
   return currencies.map((currency) => {

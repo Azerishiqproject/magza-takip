@@ -137,8 +137,8 @@ export function buildStoreReports(stores: Store[], categories: Category[], trans
   return [...groups.values()].sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
-export function reportMoney(value: number, currency: Store["currency"]) {
-  return new Intl.NumberFormat("tr-TR", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+export function reportMoney(value: number, currency: Store["currency"], locale = "tr-TR") {
+  return new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 }
 
 

@@ -1,16 +1,19 @@
 "use client";
 
+import { useI18n } from "./language-provider";
+
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 
 export function Modal({ open, title, description, onClose, children, size = "default" }: { size?: "default" | "wide"; open: boolean; title: string; description?: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useI18n();
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} className={`panel max-h-[90dvh] w-full overflow-y-auto rounded-xl p-5 ${size === "wide" ? "max-w-4xl" : "max-w-md"}`} onMouseDown={(event) => event.stopPropagation()}>
         <div className="mb-5 flex items-start justify-between gap-4">
           <div><h2 className="text-[15px] font-semibold">{title}</h2>{description && <p className="mt-1 text-[12px] leading-5 text-muted">{description}</p>}</div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-ink/5 hover:text-ink" aria-label="Kapat"><X size={16} /></button>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-ink/5 hover:text-ink" aria-label={t("Kapat")}><X size={16} /></button>
         </div>
         {children}
       </div>
