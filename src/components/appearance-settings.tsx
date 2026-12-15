@@ -1,9 +1,8 @@
 "use client";
 
-import { useI18n } from "./language-provider";
-
 import { Check, Languages, Layers3, Palette } from "lucide-react";
 import { useId } from "react";
+import { useI18n } from "./language-provider";
 import { useTheme } from "@/hooks/use-theme";
 import { useGlass } from "@/hooks/use-glass";
 import { LANGUAGES, type Language } from "@/lib/i18n";
@@ -13,33 +12,54 @@ export function AppearanceSettings() {
   const { t, language, setLanguage } = useI18n();
   const { theme, setTheme } = useTheme();
   const { glass, setGlass } = useGlass();
-  const glassId = useId();
-  return <section aria-label={t("Görünüm ayarları")} className="mx-auto max-w-5xl">
-    <h2 className="text-2xl font-semibold tracking-tight">{t("Görünüm ve dil")}</h2>
-    <p className="mt-2 text-sm text-muted">{t("Çalışma alanınızı size uygun hale getirin.")}</p>
-    <div className="panel mt-6 rounded-xl p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4"><div className="flex items-start gap-3"><Languages size={19} className="mt-0.5 text-muted"/><div><h3 className="text-base font-semibold">{t("Uygulama dili")}</h3><p className="mt-1 text-sm leading-6 text-muted">{t("Menüler, formlar ve raporlar seçtiğiniz dilde gösterilir.")}</p></div></div>
-      <label className="w-full sm:w-56"><span className="sr-only">{t("Dil seçin")}</span><select aria-label={t("Dil seçin")} value={language} onChange={(event) => setLanguage(event.target.value as Language)} className="input">{LANGUAGES.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label></div>
-    </div>
-    <div className="panel mt-6 rounded-xl p-5 sm:p-6">
-      <div className="mb-6 flex items-start gap-3"><Palette size={19} className="mt-0.5 text-muted"/><div><h3 className="text-base font-semibold">{t("Tema")}</h3><p className="mt-1 text-sm leading-6 text-muted">{t("Seçiminiz hemen uygulanır ve bu tarayıcıda hatırlanır.")}</p></div></div>
-      <fieldset><legend className="sr-only">{t("Tema seçin")}</legend><div className="grid gap-4 md:grid-cols-3">{THEMES.map((option) => {
-        const selected = option.id === theme;
-        const p = option.palette;
-        return <label key={option.id} className={`group relative cursor-pointer rounded-xl border p-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${selected ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong"}`}>
-          <input type="radio" name="theme" aria-label={t(option.name)} value={option.id} checked={selected} onChange={() => setTheme(option.id)} className="sr-only"/>
-          <div aria-hidden="true" className="flex h-36 overflow-hidden rounded-lg border" style={{ background: p.canvas, borderColor: p.line }}>
-            <div className="w-12 shrink-0 border-r p-2.5" style={{ background: p.surface, borderColor: p.line }}><div className="mb-4 h-4 w-4 rounded" style={{ background: p.accent }}/>{[0, 1, 2, 3].map((i) => <div key={i} className="mt-2 h-1 rounded" style={{ background: i === 0 ? p.accent : p.line }}/>)}</div>
-            <div className="min-w-0 flex-1 p-3"><div className="mb-3 h-1.5 w-16 rounded" style={{ background: p.ink, opacity: .75 }}/><div className="grid grid-cols-2 gap-2">{[0, 1].map((i) => <div key={i} className="rounded border p-2" style={{ borderColor: p.line, background: p.surface }}><div className="h-1 w-8 rounded" style={{ background: p.line }}/><div className="mt-2 h-2 w-10 rounded" style={{ background: p.ink, opacity: .6 }}/></div>)}</div><div className="mt-2 flex h-10 items-end gap-1 rounded border px-2 pb-1" style={{ borderColor: p.line, background: p.surface }}>{[35, 60, 48, 82, 65, 95, 75].map((h, i) => <span key={i} className="flex-1 rounded-sm" style={{ height: `${h}%`, background: p.accent, opacity: .65 }}/>)}</div></div>
-          </div>
-          <div className="mt-4 flex items-center justify-between gap-2"><span className="text-sm font-semibold">{t(option.name)}</span>{selected && <span className="flex items-center gap-1 text-xs font-medium text-accent"><Check size={13}/>{t("Seçili")}</span>}</div>
-          <p className="mt-2 text-xs leading-5 text-muted">{t(option.description)}</p>
-        </label>;
-      })}</div></fieldset>
-    </div>
-    <div className="panel mt-6 flex flex-wrap items-center justify-between gap-5 rounded-xl p-5 sm:p-6">
-      <div className="flex max-w-xl items-start gap-3"><Layers3 size={19} className="mt-0.5 shrink-0 text-muted"/><div><h3 id={glassId} className="text-base font-semibold">Liquid Glass</h3><p id={`${glassId}-description`} className="mt-1 text-sm leading-6 text-muted">{t("Kartlarda ve menülerde saydam cam, yumuşak bulanıklık ve ışık yansımaları. Tüm temalarla kullanılabilir.")}</p></div></div>
-      <div className="flex items-center gap-3"><span aria-hidden="true" className="text-xs font-medium text-muted">{glass ? t("Etkin") : t("Devre dışı")}</span><button type="button" role="switch" aria-checked={glass} aria-labelledby={glassId} aria-describedby={`${glassId}-description`} onClick={() => setGlass(!glass)} className={`relative h-11 w-16 shrink-0 rounded-full border transition-colors ${glass ? "border-accent bg-accent" : "border-line-strong bg-surface-muted"}`}><span aria-hidden="true" className={`absolute left-1 top-1 h-8 w-8 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${glass ? "translate-x-5" : "translate-x-0"}`}/></button></div>
+  const settingsId = useId();
+
+  return <section aria-label={t("Görünüm ayarları")} className="mx-auto max-w-4xl">
+    <h2 className="text-xl font-semibold tracking-tight">{t("Görünüm ve dil")}</h2>
+    <p className="mt-1.5 text-xs leading-5 text-muted">{t("Çalışma alanınızı size uygun hale getirin.")}</p>
+
+    <div className="panel mt-5 divide-y divide-line overflow-hidden rounded-xl">
+      <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+        <div className="flex items-start gap-2.5"><Languages size={16} className="mt-0.5 shrink-0 text-muted"/><div>
+          <h3 className="text-[13px] font-medium">{t("Uygulama dili")}</h3>
+          <p className="mt-1 text-xs leading-5 text-muted">{t("Menüler, formlar ve raporlar seçtiğiniz dilde gösterilir.")}</p>
+        </div></div>
+        <label className="w-full sm:w-44"><span className="sr-only">{t("Dil seçin")}</span>
+          <select aria-label={t("Dil seçin")} value={language} onChange={(event) => setLanguage(event.target.value as Language)} className="input min-h-10 !py-2 !text-xs">
+            {LANGUAGES.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="grid items-start gap-4 p-4 sm:grid-cols-[190px_1fr] sm:gap-6 sm:p-5">
+        <div className="flex items-start gap-2.5"><Palette size={16} className="mt-0.5 shrink-0 text-muted"/><div>
+          <h3 className="text-[13px] font-medium">{t("Tema")}</h3>
+          <p className="mt-1 text-xs leading-5 text-muted">{t("Seçiminiz hemen uygulanır ve bu tarayıcıda hatırlanır.")}</p>
+        </div></div>
+        <fieldset className="min-w-0"><legend className="sr-only">{t("Tema seçin")}</legend>
+          <div className="grid grid-cols-3 gap-2">{THEMES.map((option) => {
+            const selected = option.id === theme;
+            const p = option.palette;
+            const descriptionId = `${settingsId}-theme-${option.id}`;
+            return <label key={option.id} className={`relative flex min-w-0 cursor-pointer flex-col items-center gap-2 rounded-lg border px-2 py-3 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${selected ? "border-accent/60 bg-accent-soft" : "border-line hover:border-line-strong hover:bg-ink/[.02]"}`}>
+              <input type="radio" name="theme" aria-label={t(option.name)} aria-describedby={descriptionId} value={option.id} checked={selected} onChange={() => setTheme(option.id)} className="sr-only"/>
+              <span aria-hidden="true" className="flex gap-1.5">{[p.canvas, p.surface, p.accent].map((color, index) => <span key={index} className="h-4 w-4 rounded-full border" style={{ background: color, borderColor: p.line }}/>)}</span>
+              <span className="flex max-w-full items-center gap-1 text-xs font-medium"><span className="truncate">{t(option.name)}</span>{selected && <Check size={12} aria-hidden="true" className="shrink-0 text-accent"/>}</span>
+              <span id={descriptionId} className="sr-only">{t(option.description)}</span>
+            </label>;
+          })}</div>
+        </fieldset>
+      </div>
+
+      <div className="flex items-center justify-between gap-4 p-4 sm:p-5">
+        <div className="flex max-w-xl items-start gap-2.5"><Layers3 size={16} className="mt-0.5 shrink-0 text-muted"/><div>
+          <h3 id={`${settingsId}-glass`} className="text-[13px] font-medium">Liquid Glass</h3>
+          <p id={`${settingsId}-glass-description`} className="mt-1 text-xs leading-5 text-muted">{t("Kartlarda ve menülerde saydam cam, yumuşak bulanıklık ve ışık yansımaları. Tüm temalarla kullanılabilir.")}</p>
+        </div></div>
+        <button type="button" role="switch" aria-checked={glass} aria-labelledby={`${settingsId}-glass`} aria-describedby={`${settingsId}-glass-description`} onClick={() => setGlass(!glass)} className="flex h-11 w-12 shrink-0 items-center justify-center rounded-lg">
+          <span aria-hidden="true" className={`relative h-5 w-9 rounded-full border transition-colors ${glass ? "border-accent bg-accent" : "border-line-strong bg-surface-muted"}`}><span className={`absolute left-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${glass ? "translate-x-4" : "translate-x-0"}`}/></span>
+        </button>
+      </div>
     </div>
   </section>;
 }

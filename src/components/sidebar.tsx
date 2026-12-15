@@ -29,7 +29,7 @@ export function Sidebar({ view, setView, open, onClose }: { view: View; setView:
       <aside className={`fixed inset-y-0 left-0 glass-surface z-40 flex w-[220px] flex-col border-r border-line bg-surface transition-transform lg:sticky lg:top-0 lg:h-dvh lg:shrink-0 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-[68px] items-center justify-between border-b border-line px-5">
           <button onClick={() => { setView("overview"); onClose(); }} className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
-            <BrandLogo className="w-[148px] lg:w-[176px]"/>
+            <BrandLogo className="w-[128px] lg:w-[140px]"/>
           </button>
           <button aria-label={t("Menüyü kapat")} onClick={onClose} className="text-muted lg:hidden"><X size={17} /></button>
         </div>
