@@ -9,7 +9,7 @@ const MESSAGES: Record<string, string> = {
   "not-linked": "Brand Publisher adresi tanımlı değil. Sunucuda BRAND_PUBLISHER_URL değerini ekleyin.",
   outdated: "Brand Publisher bu sayfayı henüz desteklemiyor. Önce oradaki API sürümünü yayınlayın.",
   unreachable: "Brand Publisher yanıt vermiyor. Biraz sonra yeniden deneyin.",
-  offline: "Bağlantı kurulamadı. İnternetinizi kontrol edip yeniden deneyin.",
+  offline: "Mithra sunucusuna ulaşılamadı. Sunucu kapalı veya internet bağlantınız kesilmiş olabilir.",
 };
 
 export class PublisherError extends Error {
