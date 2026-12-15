@@ -52,24 +52,24 @@ export function StoreFlowDetailModal({ point, type, granularity, currency, store
   }, [onClose, point.id, type]);
 
   return <Modal open size="wide" title={`${dateLabel} · ${title}`} description={`${storeCount} seçili mağaza · ${items.length} kayıt · ${currency}`} onClose={onClose}>
-    <div ref={summary} tabIndex={-1} className={`mb-4 rounded-xl border p-4 outline-none ${income ? "border-[#28564a] bg-[#12251e]" : "border-[#59332f] bg-[#281b1a]"}`}>
-      <p className="text-xs text-[#a4b1ba]">{income ? "Toplam gelir" : "Toplam gider"}</p>
-      <p className={`mt-2 text-2xl font-semibold ${income ? "text-[#68ddcd]" : "text-[#ff9b92]"}`}>{reportMoney(point[type], currency)}</p>
-      <p className="mt-2 text-xs leading-5 text-[#929da8]">Grafikteki bu noktaya dahil edilen kayıtlar. Seçili mağaza, dönem, kategori ve para birimi filtreleri uygulanır.</p>
+    <div ref={summary} tabIndex={-1} className={`mb-4 rounded-lg border p-4 outline-none ${income ? "border-success/25 bg-success-soft" : "border-danger/30 bg-danger-soft"}`}>
+      <p className="text-xs text-muted">{income ? "Toplam gelir" : "Toplam gider"}</p>
+      <p className={`mt-2 text-2xl font-semibold ${income ? "text-success" : "text-danger"}`}>{reportMoney(point[type], currency)}</p>
+      <p className="mt-2 text-xs leading-5 text-muted">Grafikteki bu noktaya dahil edilen kayıtlar. Seçili mağaza, dönem, kategori ve para birimi filtreleri uygulanır.</p>
     </div>
     {items.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs">
       <caption className="sr-only">{dateLabel} {income ? "gelir" : "gider"} kayıtları</caption>
-      <thead className="text-[#929da8]"><tr className="border-b border-[#29333c]">{["Tarih", "Mağaza", "İşlem / açıklama", "Kategori", "Tutar"].map((label) => <th key={label} scope="col" className={`pb-3 pr-3 font-medium ${label === "Tutar" ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
+      <thead className="text-muted"><tr className="border-b border-line">{["Tarih", "Mağaza", "İşlem / açıklama", "Kategori", "Tutar"].map((label) => <th key={label} scope="col" className={`pb-3 pr-3 font-medium ${label === "Tutar" ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
       <tbody>{items.map((item) => {
         const category = categoryNames.get(item.categoryId);
-        return <tr key={item.id} className="border-b border-[#242d35] last:border-0">
-          <td className="whitespace-nowrap py-3 pr-3 text-[#a7b2bc]">{format(new Date(`${item.date}T12:00:00`), "dd.MM.yyyy")}</td>
-          <td className="py-3 pr-3 font-medium text-[#c8d5de]">{storeNames.get(item.storeId) ?? "Mağaza"}</td>
-          <td className="max-w-[280px] break-words py-3 pr-3"><p className="text-[#dbe3e9]">{item.title || "İşlem"}</p>{item.note && <p className="mt-1 leading-5 text-[#929da8]">{item.note}</p>}</td>
-          <td className="py-3 pr-3 text-[#a7b2bc]">{category?.storeId === item.storeId ? category.name : "Kategorisiz"}</td>
-          <td className={`whitespace-nowrap py-3 pr-3 text-right font-semibold ${income ? "text-[#68ddcd]" : "text-[#ff9b92]"}`}>{reportMoney(item.amount, currency)}</td>
+        return <tr key={item.id} className="border-b border-line last:border-0">
+          <td className="whitespace-nowrap py-3 pr-3 text-muted">{format(new Date(`${item.date}T12:00:00`), "dd.MM.yyyy")}</td>
+          <td className="py-3 pr-3 font-medium text-ink">{storeNames.get(item.storeId) ?? "Mağaza"}</td>
+          <td className="max-w-[280px] break-words py-3 pr-3"><p className="text-ink">{item.title || "İşlem"}</p>{item.note && <p className="mt-1 leading-5 text-muted">{item.note}</p>}</td>
+          <td className="py-3 pr-3 text-muted">{category?.storeId === item.storeId ? category.name : "Kategorisiz"}</td>
+          <td className={`whitespace-nowrap py-3 pr-3 text-right font-semibold ${income ? "text-success" : "text-danger"}`}>{reportMoney(item.amount, currency)}</td>
         </tr>;
       })}</tbody>
-    </table></div> : <p className="py-10 text-center text-sm text-[#929da8]">Bu noktada {income ? "gelir" : "gider"} kaydı bulunmuyor.</p>}
+    </table></div> : <p className="py-10 text-center text-sm text-muted">Bu noktada {income ? "gelir" : "gider"} kaydı bulunmuyor.</p>}
   </Modal>;
 }

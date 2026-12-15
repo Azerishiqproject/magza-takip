@@ -126,3 +126,9 @@ Ana sayfadaki **ROAS ve ürün kârı** düğmesi ayrı bir pencere açar. Ayarl
 Pencerede seçili tarih aralığı, ROAS, başa baş eşiği, ürün kârı ve maliyetlerin dökümü bulunur. **Sipariş bazında maliyet ve başa baş ROAS** bölümü her siparişin gelirini, ürün maliyetini, kargosunu, paket giderini ve reklam öncesi katkısını gösterir. Reklam yalnızca dönem toplamından düşülür. Sipariş kartlarında da kargo ve paket dahil maliyet ve başa baş ROAS bulunur.
 
 Ana sayfadaki gider dağılımı kartında **Gider dağılımı / ROAS** düğmeleri bulunur. Küçük ve büyük ROAS görünümü aynı hesaplama fonksiyonunu ve ana sayfanın dönem filtresini kullanır. Tüm mağazaların karşılaştırması büyük pencerenin içindedir. Genel gelir-gider raporları kayıtlı finans işlemlerini kullanmaya devam eder; geçmiş işlem ve sipariş kayıtları yeniden yazılmaz.
+
+## Görünüm ve temalar
+
+**Ayarlar → Görünüm** ekranından Açık, Kum veya Gece temasını seçebilirsiniz. Açık varsayılandır. Seçim anında tüm ekranlara, grafiklere ve bildirimlere uygulanır; bu tarayıcıda hatırlanır ve açık sekmeler arasında eşitlenir. Tema tercihi mağaza ve finans kayıtlarına yazılmaz.
+
+Arayüz renkleri `src/app/globals.css` içindeki ortak renk değişkenlerinden gelir. Tema seçenekleri `src/lib/themes.ts` dosyasında tanımlıdır.

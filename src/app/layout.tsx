@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import { Manrope } from "next/font/google";
-import { Toaster } from "sonner";
+import { ThemeToaster } from "@/components/theme-toaster";
+import { DEFAULT_THEME, themeBootstrap } from "@/lib/themes";
 import "./globals.css";
-
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 
 export const metadata: Metadata = {
   title: "Mithra | Mağaza Finans Yönetimi",
@@ -12,10 +10,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr">
-      <body className={manrope.variable} suppressHydrationWarning>
+    <html lang="tr" data-theme={DEFAULT_THEME} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap }}/></head>
+      <body>
         {children}
-        <Toaster theme="dark" richColors position="bottom-right" />
+        <ThemeToaster/>
       </body>
     </html>
   );

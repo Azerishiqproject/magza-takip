@@ -17,9 +17,9 @@ export function LegacyCostResolver({ store, stores, products, issues, onSave }: 
   const [selected, setSelected] = useState(issues[0]?.sourceKey ?? "");
   const issue = issues.find((i) => i.sourceKey === selected) ?? issues[0];
   if (!issue) return null;
-  return <details className="mb-4 mt-3 rounded-xl border border-[#715530] p-3 text-xs leading-6 text-[#d9bd94]">
+  return <details className="mb-4 mt-3 rounded-lg border border-warning/30 p-3 text-xs leading-6 text-warning">
     <summary className="cursor-pointer font-semibold">Eski kayıt eşleştirmeleri ({issues.length})</summary>
-    <p className="mt-2 text-[11px] leading-5">Ürünü, adedi ve kaç ayrı paket gönderildiğini seçin. Alış fiyatı stoktan alınır. Bedeni belirtilmeyen eski satışlarda aynı alış fiyatındaki ürünler birlikte seçilebilir. Yalnızca seçilen ürünlerin güncel maliyeti kullanılır. Başka mağazadan seçimde para birimleri aynı olmalıdır. Bu eşleştirmeler yalnızca ROAS hesabında kullanılır.</p>
+    <p className="mt-2 text-[12px] leading-5">Ürünü, adedi ve kaç ayrı paket gönderildiğini seçin. Alış fiyatı stoktan alınır. Bedeni belirtilmeyen eski satışlarda aynı alış fiyatındaki ürünler birlikte seçilebilir. Yalnızca seçilen ürünlerin güncel maliyeti kullanılır. Başka mağazadan seçimde para birimleri aynı olmalıdır. Bu eşleştirmeler yalnızca ROAS hesabında kullanılır.</p>
     <div className="mt-3"><Field label="Düzeltilecek kayıt"><select value={issue.sourceKey} onChange={(e) => setSelected(e.target.value)} className="input">{issues.map((i) => <option key={i.sourceKey} value={i.sourceKey}>{i.kind === "order" ? "Sipariş" : "Manuel gelir"} · {i.date} · {i.label} · {i.revenue} {store.currency}</option>)}</select></Field></div>
     <LegacyMappingEditor key={issue.sourceKey} issue={issue} store={store} stores={stores} products={products} onSave={onSave}/>
   </details>;
@@ -65,9 +65,9 @@ function LegacyMappingEditor({ issue, store, stores, products, onSave }: Omit<Pr
       {items.map((item, index) => <div key={index} className="flex items-end gap-2"><div className="min-w-0 flex-1"><Field label={`Ürün ${index + 1}`}><select required disabled={saving} value={itemKey(item, store.id)} onChange={(e) => setItems(items.map((i, n) => n === index ? { ...(choices.find((c) => c.value === e.target.value)?.item ?? { productId: "" }), quantity: i.quantity } : i))} className="input"><option value="">Ürün seçin</option>{choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select></Field></div><div className="w-24"><Field label={`Adet ${index + 1}`}><input required disabled={saving} type="number" min="1" step="1" value={item.quantity || ""} onChange={(e) => setItems(items.map((i, n) => n === index ? { ...i, quantity: Number(e.target.value) } : i))} className="input"/></Field></div>{items.length > 1 && <button type="button" disabled={saving} onClick={() => setItems(items.filter((_, n) => n !== index))} aria-label={`Ürün ${index + 1} satırını kaldır`} className="mb-1 rounded-lg p-2"><X size={14}/></button>}</div>)}
       <button type="button" disabled={saving} onClick={() => setItems([...items, { productId: "", quantity: 1 }])} className="flex items-center gap-1 text-xs font-semibold"><Plus size={13}/>Ürün ekle</button>
       <Field label="Ayrı gönderilen paket sayısı"><input required disabled={saving || issue.kind === "order"} type="number" min="1" step="1" value={packages} onChange={(e) => setPackages(e.target.value)} className="input"/></Field>
-      <p className="text-[11px] leading-5">Aynı siparişteki ürünler birlikte gönderildiyse 1 paket seçin. Eski bir manuel kayıt birden fazla ayrı siparişi topluyorsa gönderilen paket sayısını girin.</p>
+      <p className="text-[12px] leading-5">Aynı siparişteki ürünler birlikte gönderildiyse 1 paket seçin. Eski bir manuel kayıt birden fazla ayrı siparişi topluyorsa gönderilen paket sayısını girin.</p>
     </>}
-    <button disabled={saving} className="rounded-lg bg-[#e3bc7e] px-4 py-2 text-xs font-semibold text-[#251b0d] disabled:opacity-50">{saving ? "Kaydediliyor…" : "Eşleştir ve yeniden hesapla"}</button>
+    <button disabled={saving} className="rounded-lg bg-warning px-4 py-2 text-xs font-semibold text-on-warning disabled:opacity-50">{saving ? "Kaydediliyor…" : "Eşleştir ve yeniden hesapla"}</button>
     {saved && <button type="button" disabled={saving} className="ml-3 text-xs underline disabled:opacity-50" onClick={() => {
       if (lock.current) return;
       const mappings = { ...store.profitSettings?.costMappings }; delete mappings[issue.sourceKey];
