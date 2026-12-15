@@ -2,14 +2,18 @@
 
 import { useI18n } from "./language-provider";
 
-import { Check, Languages, Palette } from "lucide-react";
+import { Check, Languages, Layers3, Palette } from "lucide-react";
+import { useId } from "react";
 import { useTheme } from "@/hooks/use-theme";
+import { useGlass } from "@/hooks/use-glass";
 import { LANGUAGES, type Language } from "@/lib/i18n";
 import { THEMES } from "@/lib/themes";
 
 export function AppearanceSettings() {
   const { t, language, setLanguage } = useI18n();
   const { theme, setTheme } = useTheme();
+  const { glass, setGlass } = useGlass();
+  const glassId = useId();
   return <section aria-label={t("Görünüm ayarları")} className="mx-auto max-w-5xl">
     <h2 className="text-2xl font-semibold tracking-tight">{t("Görünüm ve dil")}</h2>
     <p className="mt-2 text-sm text-muted">{t("Çalışma alanınızı size uygun hale getirin.")}</p>
@@ -32,6 +36,10 @@ export function AppearanceSettings() {
           <p className="mt-2 text-xs leading-5 text-muted">{t(option.description)}</p>
         </label>;
       })}</div></fieldset>
+    </div>
+    <div className="panel mt-6 flex flex-wrap items-center justify-between gap-5 rounded-xl p-5 sm:p-6">
+      <div className="flex max-w-xl items-start gap-3"><Layers3 size={19} className="mt-0.5 shrink-0 text-muted"/><div><h3 id={glassId} className="text-base font-semibold">Liquid Glass</h3><p id={`${glassId}-description`} className="mt-1 text-sm leading-6 text-muted">{t("Kartlarda ve menülerde saydam cam, yumuşak bulanıklık ve ışık yansımaları. Tüm temalarla kullanılabilir.")}</p></div></div>
+      <div className="flex items-center gap-3"><span aria-hidden="true" className="text-xs font-medium text-muted">{glass ? t("Etkin") : t("Devre dışı")}</span><button type="button" role="switch" aria-checked={glass} aria-labelledby={glassId} aria-describedby={`${glassId}-description`} onClick={() => setGlass(!glass)} className={`relative h-11 w-16 shrink-0 rounded-full border transition-colors ${glass ? "border-accent bg-accent" : "border-line-strong bg-surface-muted"}`}><span aria-hidden="true" className={`absolute left-1 top-1 h-8 w-8 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${glass ? "translate-x-5" : "translate-x-0"}`}/></button></div>
     </div>
   </section>;
 }

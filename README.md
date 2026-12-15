@@ -164,3 +164,11 @@ Arayüz renkleri `src/app/globals.css` içindeki ortak renk değişkenlerinden g
 **Ayarlar → Görünüm ve dil → Uygulama dili** alanından Türkçe, Azərbaycanca, English veya Русский seçilebilir. Türkçe varsayılandır. Menü, sipariş/stok formları, raporlar, ROAS açıklamaları ve bildirimler anında güncellenir. Tarihler, tutarlar ve yüzdeler seçilen dilin gösterim biçimini kullanır; para birimi değişmez. Tercih bu tarayıcıda saklanır ve açık sekmeler arasında eşitlenir.
 
 Mağaza, ürün, müşteri, klasör ve kategori adları ile kaydedilmiş açıklamalar çevrilmez. Dil seçimi finans verilerini veya hesaplamaları değiştirmez. Çeviri kataloğu `src/lib/translations.ts`, dil/biçimlendirme altyapısı `src/lib/i18n.ts`, `src/lib/language-format.ts` ve `src/components/language-provider.tsx` içindedir. Dinamik mesajlarda `{0}` gibi yer tutucular kullanılır; üç çeviride de aynı yer tutucular korunmalıdır.
+
+## Marka logosu
+
+Onaylanan mercan/turkuaz logo `public/brand/mithra-logo.png` dosyasında gerçek alfa şeffaflığıyla tutulur. Sol menüde ve mobil üst çubukta `BrandLogo` bileşeni kullanılır. Koyu temada yazı beyaz gösterilirken simgenin özgün renkleri korunur. Görselin güvenli boşlukları CSS ile yalnızca gösterimde kırpılır.
+
+Görsel, yerleşik imagegen aracıyla onaylanan tasarım üzerinden hazırlandı. Düzenleme yönergesi: “Yalnızca beyaz arka planı ve harf/simge içlerindeki beyaz boşlukları kaldır; mercan/turkuaz simgeyi, mithra yazısını, şekilleri ve aralıkları koru; gerçek şeffaf alfa kullan.”
+
+**Ayarlar → Görünüm ve dil → Liquid Glass** anahtarı saydam cam yüzeylerini açar/kapatır. Varsayılan kapalıdır; Açık, Kum ve Gece temalarıyla bağımsız çalışır. Tercih `mithra-liquid-glass` tarayıcı anahtarında saklanır, sayfa açılmadan uygulanır ve sekmeler arasında eşitlenir. Finans verilerine yazılmaz. Saydamlığı azaltma tercihi olan cihazlarda opak yüzeyler kullanılır.

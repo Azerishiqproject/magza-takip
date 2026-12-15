@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "./language-provider";
+import { BrandLogo } from "./brand-logo";
 
 import { BarChart3, Boxes, ChevronLeft, Clapperboard, LayoutDashboard, Menu, PackageCheck, ReceiptText, Settings, Shapes, Store, X } from "lucide-react";
 
@@ -25,11 +26,10 @@ export function Sidebar({ view, setView, open, onClose }: { view: View; setView:
   return (
     <>
       {open && <button aria-label={t("Menüyü kapat")} onClick={onClose} className="fixed inset-0 z-30 bg-black/60 lg:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[220px] flex-col border-r border-line bg-surface transition-transform lg:sticky lg:top-0 lg:h-dvh lg:shrink-0 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside className={`fixed inset-y-0 left-0 glass-surface z-40 flex w-[220px] flex-col border-r border-line bg-surface transition-transform lg:sticky lg:top-0 lg:h-dvh lg:shrink-0 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-[68px] items-center justify-between border-b border-line px-5">
-          <button onClick={() => setView("overview")} className="flex items-center gap-2.5">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent text-[12px] font-bold text-on-accent">M</span>
-            <span className="text-[14px] font-bold tracking-[.06em]">MITHRA</span>
+          <button onClick={() => { setView("overview"); onClose(); }} className="rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+            <BrandLogo className="w-[148px] lg:w-[176px]"/>
           </button>
           <button aria-label={t("Menüyü kapat")} onClick={onClose} className="text-muted lg:hidden"><X size={17} /></button>
         </div>

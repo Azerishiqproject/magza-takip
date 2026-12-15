@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ThemeToaster } from "@/components/theme-toaster";
 import { DEFAULT_THEME, themeBootstrap } from "@/lib/themes";
 import { LanguageProvider } from "@/components/language-provider";
+import { glassBootstrap } from "@/lib/glass";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,8 +12,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr" data-theme={DEFAULT_THEME} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap }}/></head>
+    <html lang="tr" data-theme={DEFAULT_THEME} data-glass="false" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap + ";" + glassBootstrap }}/></head>
       <body>
         <LanguageProvider>{children}<ThemeToaster/></LanguageProvider>
       </body>

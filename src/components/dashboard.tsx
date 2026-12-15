@@ -20,6 +20,7 @@ import { StorePicker } from "./store-picker";
 import { ProfitabilityPanel } from "./profitability-panel";
 import { AppearanceSettings } from "./appearance-settings";
 import { BrandPublisherView, UploadNotices } from "./brand-publisher";
+import { BrandLogo } from "./brand-logo";
 import { OverviewInsightCard } from "./overview-insight-card";
 
 const PERIODS: { id: Period; label: string }[] = [
@@ -102,8 +103,8 @@ export function Dashboard() {
     <main className="flex min-h-screen max-w-full overflow-x-clip">
       <Sidebar view={view} setView={setView} open={mobileOpen} onClose={() => setMobileOpen(false)} />
       <div className="min-w-0 max-w-full flex-1 overflow-x-clip">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-surface px-4 md:px-6">
-          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><p className="text-[12px] uppercase tracking-[.06em] text-muted">{view === "publisher" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : view === "products" ? t("Ürünler ve stok") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : t("Mağazalar")}</h1></div></div>
+        <header className="glass-surface sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-surface px-4 md:px-6">
+          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><div className="mb-0.5 lg:hidden"><BrandLogo className="w-[78px]"/></div><p className="hidden text-[12px] uppercase tracking-[.06em] text-muted lg:block">{view === "publisher" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : view === "products" ? t("Ürünler ve stok") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : t("Mağazalar")}</h1></div></div>
           <div className="flex items-center gap-2">
             {isDemo && <span className="hidden rounded-full border border-line-strong bg-success-soft px-2.5 py-1 text-[12px] font-semibold text-success sm:block">{t("DEMO VERİSİ")}</span>}
             {view !== "publisher" && <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}

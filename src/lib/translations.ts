@@ -1,5 +1,8 @@
 // Turkish source messages map to Azerbaijani, English and Russian.
 export const TRANSLATIONS: Record<string, readonly [string, string, string]> = {
+  "Kartlarda ve menülerde saydam cam, yumuşak bulanıklık ve ışık yansımaları. Tüm temalarla kullanılabilir.": ["Kartlarda və menyularda şəffaf şüşə, yumşaq bulanıqlıq və işıq əksləri. Bütün temalarla istifadə oluna bilər.", "Translucent glass, soft blur and light reflections on cards and menus. Works with every theme.", "Полупрозрачное стекло, мягкое размытие и блики на карточках и в меню. Совместимо со всеми темами."],
+  "Etkin": ["Aktiv", "Enabled", "Включено"],
+  "Devre dışı": ["Qeyri-aktiv", "Disabled", "Выключено"],
   "Görünüm ve dil": [
     "Görünüş və dil",
     "Appearance & language",
