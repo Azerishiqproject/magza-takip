@@ -43,7 +43,9 @@ function getRange(period: Period, customStart: string, customEnd: string) {
 export function Dashboard() {
   const { t, shortDate } = useI18n();
   const { stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder } = useFinanceData();
-  const [view, setView] = useState<View>("overview");
+  const [view, showView] = useState<View>("overview");
+  // The menu stays on screen while the page scrolls, so a page opened from further down has to start at its top.
+  const setView = (next: View) => { showView(next); window.scrollTo({ top: 0 }); };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roasOpen, setRoasOpen] = useState(false);
   const [activeStoreId, setActiveStoreId] = useState(stores[0]?.id ?? "");
@@ -97,9 +99,9 @@ export function Dashboard() {
   const editTransaction = (transaction: Transaction) => { setEditingTransaction(transaction); setTransactionType(transaction.type); setModal("transaction"); };
 
   return (
-    <main className="flex min-h-screen max-w-full overflow-x-hidden">
+    <main className="flex min-h-screen max-w-full overflow-x-clip">
       <Sidebar view={view} setView={setView} open={mobileOpen} onClose={() => setMobileOpen(false)} />
-      <div className="min-w-0 max-w-full flex-1 overflow-x-hidden">
+      <div className="min-w-0 max-w-full flex-1 overflow-x-clip">
         <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-surface px-4 md:px-6">
           <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><p className="text-[12px] uppercase tracking-[.06em] text-muted">{view === "publisher" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : view === "products" ? t("Ürünler ve stok") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : t("Mağazalar")}</h1></div></div>
           <div className="flex items-center gap-2">

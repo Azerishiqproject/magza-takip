@@ -33,7 +33,7 @@ export function Sidebar({ view, setView, open, onClose }: { view: View; setView:
           </button>
           <button aria-label={t("Menüyü kapat")} onClick={onClose} className="text-muted lg:hidden"><X size={17} /></button>
         </div>
-        <nav className="flex-1 p-3">
+        <nav className="min-h-0 flex-1 overflow-y-auto p-3">
           <p className="mb-2 px-3 pt-3 text-[12px] font-bold uppercase tracking-[.06em] text-muted">{t("Yönetim")}</p>
           {items.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => { setView(id); onClose(); }} className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] font-medium transition ${view === id ? "bg-accent-soft text-accent" : "text-muted hover:bg-ink/[.035] hover:text-ink"}`}>
