@@ -5,9 +5,11 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { send } from "@/lib/brand-publisher/client";
 import { dayAndClock, fileProblem, fileSize, plannedTimes } from "@/lib/brand-publisher/format";
+import { t } from "@/lib/brand-publisher/text";
 import type { BrandDetails, QueuedVideo } from "@/lib/brand-publisher/types";
 import { addUploads, cancelUpload, dismissUpload, getServerUploads, getUploads, retryUpload, subscribeUploads, type UploadJob } from "@/lib/brand-publisher/uploads";
-import { Button, Confirm, Empty, Pill, Section, useAction } from "./ui";
+import { formatPercentage } from "@/lib/language-format";
+import { Button, Confirm, Empty, Phrase, Pill, Section, useAction } from "./ui";
 
 export function Videos({ data, onChanged, onLocked }: { data: BrandDetails; onChanged: () => Promise<void>; onLocked: () => void }) {
   const { brand, videos, limits, canWrite, contentError, panelUrl } = data;
@@ -19,20 +21,20 @@ export function Videos({ data, onChanged, onLocked }: { data: BrandDetails; onCh
   const waiting = videos.filter((video) => !video.taken);
 
   return (
-    <Section title="Videolar" description="Kuyruk eskiden yeniye yayınlanır. Her saatte sıradaki video gider." action={<Pill text={`${waiting.length} kuyrukta`} tone={waiting.length === 0 ? "bad" : brand.lowStock ? "warn" : "neutral"} />}>
+    <Section title={t("Videolar")} description={t("Kuyruk eskiden yeniye yayınlanır. Her saatte sıradaki video gider.")} action={<Pill text={t("{0} kuyrukta", [waiting.length])} tone={waiting.length === 0 ? "bad" : brand.lowStock ? "warn" : "neutral"} />}>
       {canWrite ? (
         <DropZone brandId={brand.id} maxBytes={limits.uploadBytes} />
       ) : (
         <p className="rounded-lg border border-line bg-surface-muted p-4 text-[12px] leading-5 text-ink">
-          Buradan yüklemek için Brand Publisher&apos;da Google hesabınızı bağlayın.{" "}
-          <a href={`${panelUrl}/setup`} target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-4">Kurulum sayfasını aç</a>
+          {t("Buradan yüklemek için Brand Publisher'da Google hesabınızı bağlayın.")}{" "}
+          <a href={`${panelUrl}/setup`} target="_blank" rel="noreferrer" className="font-semibold text-accent underline underline-offset-4">{t("Kurulum sayfasını aç")}</a>
         </p>
       )}
-      {jobs.length > 0 && <ul aria-label="Yüklemeler" className="mt-3 space-y-2">{jobs.map((job) => <UploadRow key={job.id} job={job} />)}</ul>}
+      {jobs.length > 0 && <ul aria-label={t("Yüklemeler")} className="mt-3 space-y-2">{jobs.map((job) => <UploadRow key={job.id} job={job} />)}</ul>}
       {contentError && <p role="alert" lang="az" className="mt-3 rounded-lg border border-danger/30 bg-danger-soft p-3 text-[12px] leading-5 text-danger">{contentError}</p>}
-      {videos.length === 0 && !contentError && <Empty icon={Film} title="Kuyruk boş" text="Video ekleyin, ilk boş saatte yayınlanır." />}
+      {videos.length === 0 && !contentError && <Empty icon={Film} title={t("Kuyruk boş")} text={t("Video ekleyin, ilk boş saatte yayınlanır.")} />}
       {videos.length > 0 && (
-        <ol aria-label="Video kuyruğu" className="mt-4 divide-y divide-line">
+        <ol aria-label={t("Video kuyruğu")} className="mt-4 divide-y divide-line">
           {videos.map((video) => {
             const position = waiting.indexOf(video) + 1;
             const time = planned.get(video.id);
@@ -41,17 +43,17 @@ export function Videos({ data, onChanged, onLocked }: { data: BrandDetails; onCh
                 <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-ink/[.05] text-[12px] font-semibold tabular-nums text-muted">{video.taken ? "↗" : position}</span>
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-[13px] font-medium">{video.name}</p>
-                  <p className="mt-0.5 text-[12px] text-muted">{fileSize(video.size)} · {dayAndClock(video.at, zone)} eklendi</p>
+                  <p className="mt-0.5 text-[12px] text-muted">{fileSize(video.size)} · {t("{0} eklendi", [dayAndClock(video.at, zone)])}</p>
                 </div>
                 {video.taken ? (
-                  <Pill text="yayınlanıyor" tone="warn" />
+                  <Pill text={t("yayınlanıyor")} tone="warn" />
                 ) : time ? (
-                  <Pill text={`bugün ${time}`} tone={position === 1 ? "ok" : "neutral"} />
+                  <Pill text={t("bugün {0}", [time])} tone={position === 1 ? "ok" : "neutral"} />
                 ) : position === 1 ? (
-                  <Pill text="sıradaki" tone="ok" />
+                  <Pill text={t("sıradaki")} tone="ok" />
                 ) : null}
                 {canWrite && !video.taken && (
-                  <Button look="quietDanger" className="px-2.5" aria-label={`${video.name} videosunu kuyruktan çıkar`} onClick={() => setRemoving(video)}><Trash2 size={15} aria-hidden /></Button>
+                  <Button look="quietDanger" className="px-2.5" aria-label={t("{0} videosunu kuyruktan çıkar", [video.name])} onClick={() => setRemoving(video)}><Trash2 size={15} aria-hidden /></Button>
                 )}
               </li>
             );
@@ -61,13 +63,13 @@ export function Videos({ data, onChanged, onLocked }: { data: BrandDetails; onCh
       {removing && (
         <Confirm
           danger
-          title="Video kuyruktan çıkarılsın mı?"
-          action="Kuyruktan çıkar"
+          title={t("Video kuyruktan çıkarılsın mı?")}
+          action={t("Kuyruktan çıkar")}
           busy={running === "remove"}
-          text={<><strong className="break-words text-ink">{removing.name}</strong> yayınlanmayacak. Dosya 30 gün Drive çöp kutusunda kalır.</>}
+          text={<Phrase text="{0} yayınlanmayacak. Dosya 30 gün Drive çöp kutusunda kalır."><strong className="break-words text-ink">{removing.name}</strong></Phrase>}
           onClose={() => setRemoving(null)}
           onConfirm={async () => {
-            await run("remove", () => send(`brands/${brand.id}/videos/delete`, { file: removing.id }), "Video kuyruktan çıkarıldı");
+            await run("remove", () => send(`brands/${brand.id}/videos/delete`, { file: removing.id }), t("Video kuyruktan çıkarıldı"));
             setRemoving(null);
             await onChanged();
           }}
@@ -98,14 +100,16 @@ function DropZone({ brandId, maxBytes }: { brandId: number; maxBytes: number }) 
     >
       <UploadCloud size={24} className="text-accent" aria-hidden />
       <div>
-        <p className="text-[13px] font-medium">Videoları buraya bırakın</p>
-        <p className="mt-1 text-[12px] leading-5 text-muted">MP4 veya MOV, en fazla {Math.round(maxBytes / 1024 ** 2)} MB. Dosyalar doğrudan Google Drive&apos;a gider.</p>
+        <p className="text-[13px] font-medium">{t("Videoları buraya bırakın")}</p>
+        <p className="mt-1 text-[12px] leading-5 text-muted">{t("MP4 veya MOV, en fazla {0} MB. Dosyalar doğrudan Google Drive'a gider.", [Math.round(maxBytes / 1024 ** 2)])}</p>
       </div>
-      <Button look="primary" onClick={() => input.current?.click()}>Video seç</Button>
-      <input ref={input} type="file" multiple hidden aria-label="Video dosyaları" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime" onChange={(event) => { accept(event.target.files); event.target.value = ""; }} />
+      <Button look="primary" onClick={() => input.current?.click()}>{t("Video seç")}</Button>
+      <input ref={input} type="file" multiple hidden aria-label={t("Video dosyaları")} accept=".mp4,.mov,.m4v,video/mp4,video/quicktime" onChange={(event) => { accept(event.target.files); event.target.value = ""; }} />
     </div>
   );
 }
+
+const JOB_STATE = { waiting: "Sırada", retrying: "Yeniden deneniyor", done: "Yüklendi", failed: "Yüklenemedi", cancelled: "İptal edildi" } as const;
 
 function UploadRow({ job }: { job: UploadJob }) {
   const percent = job.file.size ? Math.floor((job.sent / job.file.size) * 100) : 0;
@@ -113,14 +117,9 @@ function UploadRow({ job }: { job: UploadJob }) {
   const stopped = job.state === "failed" || job.state === "cancelled";
   const text =
     job.message ??
-    {
-      waiting: "Sırada",
-      uploading: `${fileSize(job.sent)} / ${fileSize(job.file.size)} · %${percent}`,
-      retrying: "Yeniden deneniyor",
-      done: "Yüklendi",
-      failed: "Yüklenemedi",
-      cancelled: "İptal edildi",
-    }[job.state];
+    (job.state === "uploading"
+      ? `${fileSize(job.sent)} / ${fileSize(job.file.size)} · ${formatPercentage(percent, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
+      : t(JOB_STATE[job.state]));
   const tone = job.state === "failed" ? "text-danger" : job.state === "retrying" ? "text-warning" : "text-muted";
   return (
     <li className="rounded-lg border border-line bg-surface-muted p-3">
@@ -129,11 +128,11 @@ function UploadRow({ job }: { job: UploadJob }) {
           <p className="break-words text-[13px] font-medium">{job.name}</p>
           <p role={job.state === "failed" ? "alert" : undefined} className={`mt-0.5 text-[12px] tabular-nums ${tone}`}>{text}</p>
         </div>
-        {active && <Button look="quiet" className="px-2.5" aria-label={`${job.name} yüklemesini iptal et`} onClick={() => cancelUpload(job.id)}><X size={15} aria-hidden /></Button>}
+        {active && <Button look="quiet" className="px-2.5" aria-label={t("{0} yüklemesini iptal et", [job.name])} onClick={() => cancelUpload(job.id)}><X size={15} aria-hidden /></Button>}
         {stopped && (
           <div className="flex gap-1">
-            <Button onClick={() => retryUpload(job.id)}><RotateCcw size={13} aria-hidden />Yeniden dene</Button>
-            <Button look="quiet" className="px-2.5" aria-label={`${job.name} satırını kaldır`} onClick={() => dismissUpload(job.id)}><X size={15} aria-hidden /></Button>
+            <Button onClick={() => retryUpload(job.id)}><RotateCcw size={13} aria-hidden />{t("Yeniden dene")}</Button>
+            <Button look="quiet" className="px-2.5" aria-label={t("{0} satırını kaldır", [job.name])} onClick={() => dismissUpload(job.id)}><X size={15} aria-hidden /></Button>
           </div>
         )}
       </div>

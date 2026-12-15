@@ -1,4 +1,5 @@
 import { asError, send } from "./client";
+import { t } from "./text";
 
 /**
  * Video uploads, kept outside the page so they go on while the person looks at another part of
@@ -68,8 +69,8 @@ function put(id: number, url: string, range: string, body: Blob | null, onProgre
     xhr.setRequestHeader("Content-Range", range);
     if (onProgress) xhr.upload.onprogress = (event) => onProgress(event.loaded);
     xhr.onload = () => resolve(xhr);
-    xhr.onerror = () => reject(new UploadError("Bağlantı kesildi", true));
-    xhr.onabort = () => reject(new UploadError("İptal edildi"));
+    xhr.onerror = () => reject(new UploadError(t("Bağlantı kesildi"), true));
+    xhr.onabort = () => reject(new UploadError(t("İptal edildi")));
     xhr.send(body);
   });
 }
@@ -102,11 +103,11 @@ async function transfer({ id, brandId, file }: UploadJob): Promise<void> {
         failures = 0;
         continue;
       }
-      if (xhr.status === 404 || xhr.status === 410) throw new UploadError("Yükleme oturumunun süresi doldu. Yeniden deneyin.");
-      throw new UploadError(`Drive yüklemeyi kabul etmedi (${xhr.status})`, xhr.status >= 500 || xhr.status === 429);
+      if (xhr.status === 404 || xhr.status === 410) throw new UploadError(t("Yükleme oturumunun süresi doldu. Yeniden deneyin."));
+      throw new UploadError(t("Drive yüklemeyi kabul etmedi ({0})", [xhr.status]), xhr.status >= 500 || xhr.status === 429);
     } catch (error) {
       if (cancelled(id) || !(error instanceof UploadError) || !error.temporary || ++failures > MAX_RETRIES) throw error;
-      update(id, { state: "retrying", message: `${error.message}. Yeniden deneniyor (${failures}/${MAX_RETRIES})` });
+      update(id, { state: "retrying", message: t("{0}. Yeniden deneniyor ({1}/{2})", [error.message, failures, MAX_RETRIES]) });
       await wait(Math.min(1000 * 2 ** failures, 20_000));
       if (cancelled(id)) return;
       // Drive says how much it has; when it cannot be asked either, the same piece is sent again.

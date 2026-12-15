@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, ty
 import { toast } from "sonner";
 import { asError, read, type PublisherError } from "@/lib/brand-publisher/client";
 import { PLATFORM_NAME, type Label, type Tone } from "@/lib/brand-publisher/format";
+import type { Message } from "@/lib/brand-publisher/messages";
+import { t } from "@/lib/brand-publisher/text";
 import type { Platform } from "@/lib/brand-publisher/types";
 import { Modal } from "../modal";
 
@@ -63,6 +65,12 @@ export function Section({ title, description, action, children }: { title: strin
   );
 }
 
+/** A sentence with one marked-up part: each language puts it where `{0}` stands. */
+export function Phrase({ text, children }: { text: Message; children: ReactNode }) {
+  const [before, after] = t(text).split("{0}");
+  return <>{before}{children}{after}</>;
+}
+
 export function Empty({ icon: Icon, title, text }: { icon: typeof Camera; title: string; text: string }) {
   return (
     <div className="px-4 py-9 text-center">
@@ -87,8 +95,8 @@ export function Stale({ error, onRetry }: { error: PublisherError | undefined; o
   if (!error) return null;
   return (
     <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-[12px] leading-5 text-ink">
-      <span>Bilgiler güncellenemedi, son hâli görünüyor. {error.message}</span>
-      <Button look="quiet" onClick={onRetry}><RefreshCw size={13} aria-hidden />Yeniden dene</Button>
+      <span>{t("Bilgiler güncellenemedi, son hâli görünüyor.")} {error.message}</span>
+      <Button look="quiet" onClick={onRetry}><RefreshCw size={13} aria-hidden />{t("Yeniden dene")}</Button>
     </div>
   );
 }
@@ -97,9 +105,9 @@ export function LoadError({ error, onRetry }: { error: PublisherError; onRetry: 
   return (
     <div role="alert" className="panel rounded-xl p-8 text-center">
       <AlertTriangle size={26} className="mx-auto text-warning" aria-hidden />
-      <h3 className="mt-3 text-[15px] font-semibold">Veriler alınamadı</h3>
+      <h3 className="mt-3 text-[15px] font-semibold">{t("Veriler alınamadı")}</h3>
       <p className="mx-auto mt-1 max-w-md text-[12px] leading-5 text-muted">{error.message}</p>
-      <Button className="mt-5" onClick={onRetry}><RefreshCw size={14} aria-hidden />Yeniden dene</Button>
+      <Button className="mt-5" onClick={onRetry}><RefreshCw size={14} aria-hidden />{t("Yeniden dene")}</Button>
     </div>
   );
 }
@@ -133,7 +141,7 @@ export function Confirm({ title, text, action, danger = false, busy, onConfirm, 
       <div ref={box}>
         <div className="text-[13px] leading-6 text-muted">{text}</div>
         <div className="mt-6 flex justify-end gap-2">
-          <Button disabled={busy} onClick={onClose}>Vazgeç</Button>
+          <Button disabled={busy} onClick={onClose}>{t("Vazgeç")}</Button>
           <Button look={danger ? "danger" : "primary"} busy={busy} onClick={onConfirm}>{action}</Button>
         </div>
       </div>

@@ -1,7 +1,9 @@
+import type { Message } from "./messages";
 import { API_PATH } from "./proxy";
+import { t } from "./text";
 
 /** Every code the bridge or Brand Publisher can answer with that has a fixed meaning here. */
-const MESSAGES: Record<string, string> = {
+const MESSAGES: Record<string, Message> = {
   unauthorized: "Oturum sona erdi. Panel parolasıyla yeniden giriş yapın.",
   "wrong-password": "Parola yanlış.",
   "rate-limited": "Çok fazla hatalı deneme yapıldı. 15 dakika sonra yeniden deneyin.",
@@ -14,7 +16,7 @@ const MESSAGES: Record<string, string> = {
 
 export class PublisherError extends Error {
   constructor(readonly code: string, detail?: string) {
-    super(MESSAGES[code] ?? detail ?? "İşlem tamamlanamadı. Yeniden deneyin.");
+    super(MESSAGES[code] ? t(MESSAGES[code]) : (detail ?? t("İşlem tamamlanamadı. Yeniden deneyin.")));
   }
 }
 

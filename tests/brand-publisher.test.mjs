@@ -1,17 +1,24 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import test, { afterEach } from "node:test";
 import ts from "typescript";
 
-function load(file) {
+const cache = new Map();
+function load(file, from = resolve("src/lib/brand-publisher")) {
+  const path = resolve(from, file);
+  if (cache.has(path)) return cache.get(path).exports;
   const loaded = { exports: {} };
-  const source = ts.transpileModule(readFileSync(resolve("src/lib/brand-publisher", file), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  new Function("module", "exports", source)(loaded, loaded.exports);
+  cache.set(path, loaded);
+  const source = ts.transpileModule(readFileSync(path, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function("require", "module", "exports", source)((id) => load(`${id}.ts`, dirname(path)), loaded, loaded.exports);
   return loaded.exports;
 }
 const { handle, publisherUrl } = load("proxy.ts");
-const { brandState, byDay, captionSize, fileProblem, fileSize, nextPost, plannedTimes, soonest, stockText, targetLabel } = load("format.ts");
+const { MESSAGES } = load("messages.ts");
+const { t } = load("text.ts");
+const { applyLanguage } = load("../i18n.ts");
+const { brandState, byDay, captionSize, dayAndClock, fileProblem, fileSize, nextPost, plannedTimes, slotLabel, soonest, stockText, targetLabel } = load("format.ts");
 
 const ENV = { BRAND_PUBLISHER_URL: "https://publisher.test" };
 const TOKEN = "1799999999999.abc_DEF-1";
@@ -174,4 +181,63 @@ test("groups the log by the day it was in Baku", () => {
   const event = (id, at) => ({ id, at, level: "info", message: "" });
   const days = byDay([event(3, "2026-12-14T21:00:00Z"), event(2, "2026-12-14T19:59:00Z"), event(1, "2026-12-14T08:00:00Z")], "Asia/Baku");
   assert.deepEqual(days.map((item) => [item.day, item.events.length]), [["15 Aralık 2026", 1], ["14 Aralık 2026", 2]]);
+});
+
+test("every text of the section exists in all four languages with the same slots", () => {
+  const slots = (text) => [...text.matchAll(/\{\d+\}/g)].map(([slot]) => slot).sort();
+  for (const [source, translations] of Object.entries(MESSAGES)) {
+    assert.equal(translations.length, 3, source);
+    for (const text of translations) {
+      assert.ok(text.trim(), source);
+      assert.deepEqual(slots(text), slots(source), source);
+    }
+  }
+  // A file name is shown as it is, also when it looks like a slot.
+  assert.equal(t("{0}: yayın biçimi", ["{0} $&"], "en"), "{0} $&: publishing mode");
+  assert.equal(t("{0} takvimi beklemeden gönderilir.", undefined, "ru"), "{0} будет отправлено, не дожидаясь расписания.");
+});
+
+test("the section's short sentences stay out of Mithra's catalogue, which matches finished texts by pattern", () => {
+  const { TRANSLATIONS } = load("../translations.ts");
+  const shared = Object.keys(MESSAGES).filter((source) => /\{\d+\}/.test(source) && Object.hasOwn(TRANSLATIONS, source));
+  assert.deepEqual(shared, []);
+});
+
+test("no page of the section shows a text that skips the catalogue", () => {
+  const allowed = new Set(["Brand Publisher", "·", "/", "/ ", "↗", ":", ",", ")", "("]);
+  const left = [];
+  const folder = resolve("src/components/brand-publisher");
+  for (const file of readdirSync(folder)) {
+    const tree = ts.createSourceFile(file, readFileSync(resolve(folder, file), "utf8"), ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX);
+    const visit = (node) => {
+      if (ts.isJsxText(node) && /\p{L}/u.test(node.text) && !allowed.has(node.text.trim())) left.push(`${file}: ${node.text.trim()}`);
+      const name = ts.isJsxAttribute(node) ? node.name.getText(tree) : "";
+      if (["title", "label", "text", "note", "description", "action", "placeholder", "aria-label"].includes(name) && node.initializer && ts.isStringLiteral(node.initializer) && !(name === "text" && node.parent.parent.tagName?.getText(tree) === "Phrase")) {
+        left.push(`${file}: ${name}=${node.initializer.text}`);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(tree);
+  }
+  assert.deepEqual(left, []);
+});
+
+test("states, dates and sizes follow the language chosen in Mithra", () => {
+  const at = "2026-12-14T21:05:00Z"; // the 15th in Baku
+  const expected = {
+    tr: ["01:05 atlandı", "15 Ara 01:05", "5,0 MB", "Yaklaşık 2 gün yeter"],
+    az: ["01:05 ötürüldü", "15 dekabr 01:05", "5,0 MB", "Təxminən 2 günə çatır"],
+    en: ["01:05 skipped", "Dec 15 01:05", "5.0 MB", "Days left: about 2"],
+    ru: ["01:05 пропущено", "15 дек. 01:05", "5,0 МБ", "Хватит примерно на 2 дн."],
+  };
+  globalThis.window = {};
+  try {
+    for (const [language, texts] of Object.entries(expected)) {
+      applyLanguage(language);
+      assert.deepEqual([slotLabel({ at, status: "skipped_late" }, "Asia/Baku").text, dayAndClock(at, "Asia/Baku"), fileSize(5 * 1024 ** 2), stockText(brand())], texts);
+    }
+  } finally {
+    applyLanguage("tr");
+    delete globalThis.window;
+  }
 });

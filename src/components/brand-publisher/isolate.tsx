@@ -2,6 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import { Component, type ReactNode } from "react";
+import { t } from "@/lib/brand-publisher/text";
 import { Button } from "./ui";
 
 /**
@@ -20,9 +21,9 @@ export class Isolate extends Component<{ children: ReactNode }, { failed: boolea
     return (
       <div role="alert" className="panel rounded-xl p-8 text-center">
         <AlertTriangle size={26} className="mx-auto text-warning" aria-hidden />
-        <h2 className="mt-3 text-[15px] font-semibold">Brand Publisher gösterilemedi</h2>
-        <p className="mx-auto mt-1 max-w-md text-[12px] leading-5 text-muted">Sorun yalnızca bu bölümde. Mithra&apos;nın diğer sayfaları ve verileri etkilenmedi.</p>
-        <Button className="mt-5" onClick={() => this.setState({ failed: false })}>Yeniden dene</Button>
+        <h2 className="mt-3 text-[15px] font-semibold">{t("Brand Publisher gösterilemedi")}</h2>
+        <p className="mx-auto mt-1 max-w-md text-[12px] leading-5 text-muted">{t("Sorun yalnızca bu bölümde. Mithra'nın diğer sayfaları ve verileri etkilenmedi.")}</p>
+        <Button className="mt-5" onClick={() => this.setState({ failed: false })}>{t("Yeniden dene")}</Button>
       </div>
     );
   }

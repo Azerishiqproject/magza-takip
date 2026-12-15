@@ -73,7 +73,9 @@ Mevcut `firestore.rules` tek kullanıcı ve girişsiz kullanım isteğine göre 
 
 ## Brand Publisher
 
-Soldaki **Sosyal medya → Brand Publisher** bölümü, ayrı çalışan [Brand Publisher](https://github.com/AyxanAxn/brand-publisher) uygulamasını Mithra'nın kendi sayfalarında gösterir. Videolar, metinler ve ayarlar orada kalır; Mithra hiçbirinin kopyasını tutmaz ve Firestore'a yazmaz.
+Soldaki **Sosyal medya → Brand Publisher** bölümü, ayrı çalışan [Brand Publisher](https://github.com/AyxanAxn/brand-publisher) uygulamasını Mithra'nın kendi sayfalarında gösterir. Videolar, metinler ve ayarlar orada kalır; Mithra hiçbirinin kopyasını tutmaz ve Firestore'a yazmaz. Bölüm bir hata verirse hata kendi içinde kalır, Mithra'nın diğer sayfaları çalışmaya devam eder.
+
+**Dil:** Bölüm, Mithra'da seçilen dili kullanır. Metinleri `src/lib/brand-publisher/messages.ts` içindedir ve Mithra'nın kataloğundan bilerek ayrıdır: oradaki `{0}` kalıpları hazır cümlelerle eşleştirildiği için kısa kalıplar başka metinlere karışabilir. Brand Publisher'dan gelen sorun ve günlük kayıtları Azerbaycanca kalır.
 
 **Giriş:** Mithra'da oturum açma olmadığı ve buradan gerçek hesaplarda yayın yapıldığı için bölüm Brand Publisher panelinin parolasıyla açılır. Oturum 30 gün sürer, **Kilitle** ile hemen kapanır. Panel parolası değişince buradaki oturumlar da kapanır.
 
