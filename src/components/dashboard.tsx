@@ -19,6 +19,7 @@ import { StoresView } from "./stores-view";
 import { StorePicker } from "./store-picker";
 import { ProfitabilityPanel } from "./profitability-panel";
 import { AppearanceSettings } from "./appearance-settings";
+import { BrandPublisherView, UploadNotices } from "./brand-publisher";
 import { OverviewInsightCard } from "./overview-insight-card";
 
 const PERIODS: { id: Period; label: string }[] = [
@@ -100,10 +101,10 @@ export function Dashboard() {
       <Sidebar view={view} setView={setView} open={mobileOpen} onClose={() => setMobileOpen(false)} />
       <div className="min-w-0 max-w-full flex-1 overflow-x-hidden">
         <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-surface px-4 md:px-6">
-          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><p className="text-[12px] uppercase tracking-[.06em] text-muted">{t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : view === "products" ? t("Ürünler ve stok") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : t("Mağazalar")}</h1></div></div>
+          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><p className="text-[12px] uppercase tracking-[.06em] text-muted">{view === "publisher" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : view === "products" ? t("Ürünler ve stok") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : t("Mağazalar")}</h1></div></div>
           <div className="flex items-center gap-2">
             {isDemo && <span className="hidden rounded-full border border-line-strong bg-success-soft px-2.5 py-1 text-[12px] font-semibold text-success sm:block">{t("DEMO VERİSİ")}</span>}
-            <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>
+            {view !== "publisher" && <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}
 
           </div>
         </header>
@@ -115,8 +116,10 @@ export function Dashboard() {
           {activeStore && view === "transactions" && <TransactionsView transactions={transactions.filter((item) => item.storeId === activeStore.id)} categories={storeCategories} store={activeStore} onAdd={() => openTransaction("income")} onEdit={editTransaction} />}
           {activeStore && view === "categories" && <CategoriesView categories={storeCategories} transactions={transactions} store={activeStore} onAdd={() => { setEditingCategory(null); setModal("category"); }} onEdit={(category) => { setEditingCategory(category); setModal("category"); }} onSelect={(category) => setSelectedCategoryId(category.id)} />}
           {view === "stores" && <StoresView products={products} stores={stores} folders={folders} orders={orders} categories={categories} transactions={transactions} onUpdate={updateStore} onDelete={deleteStore} onSaveFolder={saveFolder} onDeleteFolder={deleteFolder} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setView("overview"); }} onAdd={() => setModal("store")} />}
+          <UploadNotices />
           {view === "settings" && <AppearanceSettings/>}
-          {!activeStore && view !== "stores" && view !== "settings" && <div className="panel rounded-xl p-10 text-center"><h2 className="text-[18px] font-semibold">{t("Henüz mağaza yok")}</h2><p className="mt-2 text-[12px] text-muted">{t("Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.")}</p><button onClick={() => setModal("store")} className="mt-5 rounded-lg bg-accent px-4 py-3 text-[12px] font-bold text-on-accent">{t("Mağaza oluştur")}</button></div>}
+          {view === "publisher" && <BrandPublisherView />}
+          {!activeStore && view !== "stores" && view !== "settings" && view !== "publisher" && <div className="panel rounded-xl p-10 text-center"><h2 className="text-[18px] font-semibold">{t("Henüz mağaza yok")}</h2><p className="mt-2 text-[12px] text-muted">{t("Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.")}</p><button onClick={() => setModal("store")} className="mt-5 rounded-lg bg-accent px-4 py-3 text-[12px] font-bold text-on-accent">{t("Mağaza oluştur")}</button></div>}
         </div>
       </div>
 

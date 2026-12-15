@@ -25,6 +25,11 @@ export const TRANSLATIONS: Record<string, readonly [string, string, string]> = {
     "Overview",
     "Обзор"
   ],
+  "Sosyal medya": [
+    "Sosial media",
+    "Social media",
+    "Соцсети"
+  ],
   "Ürünler ve stok": [
     "Məhsullar və stok",
     "Products & inventory",

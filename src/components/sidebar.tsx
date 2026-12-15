@@ -2,9 +2,9 @@
 
 import { useI18n } from "./language-provider";
 
-import { BarChart3, Boxes, ChevronLeft, LayoutDashboard, Menu, PackageCheck, ReceiptText, Settings, Shapes, Store, X } from "lucide-react";
+import { BarChart3, Boxes, ChevronLeft, Clapperboard, LayoutDashboard, Menu, PackageCheck, ReceiptText, Settings, Shapes, Store, X } from "lucide-react";
 
-export type View = "overview" | "products" | "orders" | "transactions" | "categories" | "stores" | "settings";
+export type View = "overview" | "products" | "orders" | "transactions" | "categories" | "stores" | "publisher" | "settings";
 
 const items = [
   { id: "overview" as const, label: "Genel bakış", icon: LayoutDashboard },
@@ -43,6 +43,8 @@ export function Sidebar({ view, setView, open, onClose }: { view: View; setView:
           ))}
           <p className="mb-2 mt-7 px-3 text-[12px] font-bold uppercase tracking-[.06em] text-muted">{t("Raporlama")}</p>
           <button onClick={() => setView("overview")} className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] font-medium text-muted hover:bg-ink/[.035] hover:text-ink"><BarChart3 size={15} />{t("Finans raporu")}</button>
+          <p className="mb-2 mt-7 px-3 text-[12px] font-bold uppercase tracking-[.06em] text-muted">{t("Sosyal medya")}</p>
+          <button onClick={() => { setView("publisher"); onClose(); }} aria-current={view === "publisher" ? "page" : undefined} className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] font-medium transition ${view === "publisher" ? "bg-accent-soft text-accent" : "text-muted hover:bg-ink/[.035] hover:text-ink"}`}><Clapperboard size={15} strokeWidth={1.8} />Brand Publisher</button>
         </nav>
         <div className="border-t border-line p-3">
           <button onClick={() => { setView("settings"); onClose(); }} aria-current={view === "settings" ? "page" : undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] ${view === "settings" ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}><Settings size={15} />{t("Ayarlar ")}<ChevronLeft size={12} className="ml-auto rotate-180" /></button>

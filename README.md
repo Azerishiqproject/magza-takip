@@ -33,6 +33,7 @@ Shopify mağazaları için çoklu mağaza, gelir/gider, kategori ve kârlılık 
 - Yalnızca gelir, gider veya net sonuç gösteren zaman, mağaza, klasör ve kategori grafikleri; ayrıntılı toplam tabloları
 - Aynı ad ve türdeki mağaza kategorilerini birleştirme; farklı para birimlerini ayrı raporlama
 - Ayrı Raporlar / Mağazalarım görünümleri; mağaza arama ve tek Yönet ekranından düzenleme, duraklatma, klasör değiştirme ve silme
+- Soldaki menüden **Brand Publisher**: markaların video kuyruğu, açıklama metinleri, takvimi, hesapları ve yayın geçmişi
 - Responsive masaüstü/mobil arayüz
 - Firebase Firestore gerçek zamanlı veri katmanı
 - Firebase erişilemezse otomatik demo veri modu
@@ -69,6 +70,29 @@ Kullanılan koleksiyonlar:
 Eski, ürün bağlantısı olmayan siparişler korunur ve otomatik olarak stoktan düşülmez. Düzenleme sırasında ürün seçilirse stok takibine bağlanırlar. Sipariş oluşturulurken stok düşülür, teslimatta ikinci kez düşülmez. İptal veya silme, daha önce düşülmüş stoğu geri ekler; iptal edilmiş siparişin daha sonra silinmesi stok iadesini tekrarlamaz. Ürün adı/fiyatı değişiklikleri mevcut siparişlerin geçmiş bilgilerini değiştirmez. Stok tutarlılığı testleri Firestore transaction davranışını taklit eden yerel test katmanında çalışır.
 
 Mevcut `firestore.rules` tek kullanıcı ve girişsiz kullanım isteğine göre doğrudan erişime açıktır. Uygulama herkese açık bir adreste yayınlanırsa bu kurallar veritabanını da herkese açar; böyle bir durumda kimlik doğrulama veya sunucu taraflı erişim eklenmelidir.
+
+## Brand Publisher
+
+Soldaki **Sosyal medya → Brand Publisher** bölümü, ayrı çalışan [Brand Publisher](https://github.com/AyxanAxn/brand-publisher) uygulamasını Mithra'nın kendi sayfalarında gösterir. Videolar, metinler ve ayarlar orada kalır; Mithra hiçbirinin kopyasını tutmaz ve Firestore'a yazmaz.
+
+**Giriş:** Mithra'da oturum açma olmadığı ve buradan gerçek hesaplarda yayın yapıldığı için bölüm Brand Publisher panelinin parolasıyla açılır. Oturum 30 gün sürer, **Kilitle** ile hemen kapanır. Panel parolası değişince buradaki oturumlar da kapanır.
+
+**Nasıl bağlanır:**
+
+1. Sayfa yalnızca Mithra'nın `/api/brand-publisher/...` adresleriyle konuşur (`src/lib/brand-publisher/proxy.ts`). Bu köprü sadece listelenen işlemleri geçirir, değişiklikleri yalnızca Mithra'nın kendi sayfasından kabul eder.
+2. Oturum anahtarı `HttpOnly`, `SameSite=Strict` bir çerezdedir; sayfadaki kod onu okuyamaz.
+3. Video dosyaları sunucudan geçmez, tarayıcıdan doğrudan Google Drive'a parça parça yüklenir. Yükleme sürerken Mithra'nın başka bölümlerine geçilebilir; sekme kapatılmamalıdır.
+
+**Ayar:** Vercel'de ek ayar gerekmez. Başka her yerde `BRAND_PUBLISHER_URL` verilmelidir; verilmezse bölüm bağlı olmadığını söyler. Böylece yerel denemeler yanlışlıkla gerçek hesaplara ulaşmaz. Brand Publisher tarafında `/api/v1` bulunan sürüm yayında olmalıdır.
+
+Instagram/TikTok hesabı bağlama ve Drive kurulumu Brand Publisher panelinde yapılır; ilgili düğmeler paneli yeni sekmede açar. İleride bir Content-Security-Policy eklenirse `connect-src` içine `https://www.googleapis.com` yazılmalıdır, yoksa video yükleme durur.
+
+**Yerelde denemek için** Brand Publisher'ı `STORAGE=local` ve `DRY_RUN=true` ile çalıştırın (hiçbir platforma bir şey gönderilmez), `.env.local` içine adresini yazın:
+
+```
+BRAND_PUBLISHER_URL=http://127.0.0.1:3187
+NEXT_PUBLIC_DEMO_MODE=true
+```
 
 ## Komutlar
 
