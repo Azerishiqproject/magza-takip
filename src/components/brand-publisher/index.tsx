@@ -8,6 +8,7 @@ import type { Overview } from "@/lib/brand-publisher/types";
 import { onUploadResult } from "@/lib/brand-publisher/uploads";
 import { Field } from "../modal";
 import { BrandPage } from "./brand";
+import { Isolate } from "./isolate";
 import { BrandsOverview } from "./overview";
 import { HistoryTab, LogTab } from "./posts";
 import { Button, LoadError, Loading, Stale, useAction, useResource } from "./ui";
@@ -23,7 +24,7 @@ type Tab = (typeof TABS)[number]["id"];
 export function BrandPublisherView() {
   const [locked, setLocked] = useState(false);
   const lock = useCallback(() => setLocked(true), []);
-  return locked ? <SignIn onDone={() => setLocked(false)} /> : <Workspace onLocked={lock} />;
+  return <Isolate>{locked ? <SignIn onDone={() => setLocked(false)} /> : <Workspace onLocked={lock} />}</Isolate>;
 }
 
 /** Says how uploads ended, also when the person has moved on to another part of Mithra. */
