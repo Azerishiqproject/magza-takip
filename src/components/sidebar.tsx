@@ -3,13 +3,14 @@
 import { useI18n } from "./language-provider";
 import { BrandLogo } from "./brand-logo";
 
-import { BarChart3, Boxes, ChevronLeft, Clapperboard, LayoutDashboard, Menu, PackageCheck, ReceiptText, Settings, Shapes, Store, X } from "lucide-react";
+import { BarChart3, Boxes, Calculator, ChevronLeft, Clapperboard, LayoutDashboard, Menu, PackageCheck, ReceiptText, Settings, Shapes, Store, X } from "lucide-react";
 
-export type View = "overview" | "products" | "orders" | "transactions" | "categories" | "stores" | "publisher" | "settings";
+export type View = "overview" | "products" | "import-cost" | "orders" | "transactions" | "categories" | "stores" | "publisher" | "settings";
 
 const items = [
   { id: "overview" as const, label: "Genel bakış", icon: LayoutDashboard },
   { id: "products" as const, label: "Ürünler ve stok", icon: Boxes },
+  { id: "import-cost" as const, label: "İthalat maliyeti", icon: Calculator },
   { id: "orders" as const, label: "Siparişler", icon: PackageCheck },
   { id: "transactions" as const, label: "İşlemler", icon: ReceiptText },
   { id: "categories" as const, label: "Kategoriler", icon: Shapes },
@@ -36,7 +37,7 @@ export function Sidebar({ view, setView, open, onClose }: { view: View; setView:
         <nav className="min-h-0 flex-1 overflow-y-auto p-3">
           <p className="mb-2 px-3 pt-3 text-[12px] font-bold uppercase tracking-[.06em] text-muted">{t("Yönetim")}</p>
           {items.map(({ id, label, icon: Icon }) => (
-            <button key={id} onClick={() => { setView(id); onClose(); }} className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] font-medium transition ${view === id ? "bg-accent-soft text-accent" : "text-muted hover:bg-ink/[.035] hover:text-ink"}`}>
+            <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => { setView(id); onClose(); }} className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[12px] font-medium transition ${view === id ? "bg-accent-soft text-accent" : "text-muted hover:bg-ink/[.035] hover:text-ink"}`}>
               <Icon size={15} strokeWidth={1.8} />{t(label)}
               {id === "overview" && view === id && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />}
             </button>

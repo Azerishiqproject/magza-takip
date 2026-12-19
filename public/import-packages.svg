@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 207">
+<defs>
+  <linearGradient id="top" x2=".6" y2="1"><stop stop-color="#ffdda2"/><stop offset="1" stop-color="#ffc171"/></linearGradient>
+  <linearGradient id="front" x2=".3" y2="1"><stop stop-color="#ffb555"/><stop offset="1" stop-color="#f69937"/></linearGradient>
+  <linearGradient id="side" x2=".9" y2="1"><stop stop-color="#e88829"/><stop offset="1" stop-color="#cf6517"/></linearGradient>
+  <linearGradient id="tape" x2="1" y2=".2"><stop stop-color="#ff8738"/><stop offset="1" stop-color="#f96719"/></linearGradient>
+  <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+  <g id="box" stroke-linejoin="round">
+    <path d="M0 33 74 0 159 29 85 66Z" fill="url(#top)"/>
+    <path d="m0 33 85 33v96L0 125Z" fill="url(#front)"/>
+    <path d="m85 66 74-37v97l-74 36Z" fill="url(#side)"/>
+    <path d="m0 33 85 33 74-37M85 66v94" fill="none" stroke="#ffe7ae" stroke-width="1.7" opacity=".8"/>
+    <path d="m31 45 75-34 19 6-75 35Z" fill="url(#tape)"/>
+    <path d="m31 45 19 7v30l-4-4-4 1-4-4-4 .8-3-3z" fill="#f26418"/>
+    <path d="M39 48 115 14" stroke="#ca5918" opacity=".58"/>
+    <g transform="matrix(1 .42 0 1 41 94)">
+      <rect width="36" height="30" rx="2" fill="#fff9e8"/>
+      <path d="M4 5h15M4 9h24" stroke="#86705a" stroke-width="1.7"/>
+      <path d="M4 14v12m3-12v12m5-12v12m3-12v12m4-12v12m6-12v12m2-12v12m5-12v12" stroke="#58361e" stroke-width="1.5"/>
+      <path d="M9 14v12m13-12v12m7-12v12" stroke="#58361e" stroke-width="2.5"/>
+    </g>
+    <path d="M130 128v-15m-5 8 5-8 5 3m9 5v-15m-5 8 5-8 5 3m-24 25 24-12" fill="none" stroke="#8d4519" stroke-width="2.6"/>
+    <path d="M5 114 25 123m-20-4 20 9" fill="none" stroke="#d5822c" stroke-width="2"/>
+  </g>
+</defs>
+<ellipse cx="137" cy="160" rx="94" ry="23" filter="url(#blur)" fill="#bb611c" opacity=".24"/>
+<path d="m21 153 76 35 127-45-82-39z" fill="#d3731c" opacity=".12"/>
+<use href="#box" transform="translate(66 8)"/>
+<path d="m65 159 49 22 39-16-45-26z" fill="#b25115" opacity=".28" filter="url(#blur)"/>
+<use href="#box" transform="translate(13 90) scale(.63 .62)"/>
+</svg>
