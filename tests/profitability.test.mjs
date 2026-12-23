@@ -621,14 +621,15 @@ test("ROAS timeline uses selected-store amounts, preserves empty days, and recon
   const [r] = compare(f);
   const point = r.timeline.find((p) => p.id === "2026-10-27");
   assert.equal(r.granularity, "day"); assert.equal(r.timeline.length, 31);
-  assert.equal(point.revenue, 140); assert.equal(point.adSpend, 50); assert.equal(point.roas, 2.8);
+  assert.equal(point.revenue, 140); assert.equal(point.adSpend, 50); assert.equal(point.roas, 2.8); assert.equal(point.profit, 50);
   assert.equal(r.timeline.reduce((s, p) => s + p.revenue, 0), r.revenue);
   assert.equal(r.timeline.reduce((s, p) => s + p.adSpend, 0), r.adSpend);
-  assert.deepEqual(r.timeline[0], { id: "2026-10-01", label: "01.10.2026", revenue: 0, adSpend: 0, roas: null });
+  assert.deepEqual(r.timeline[0], { id: "2026-10-01", label: "01.10.2026", revenue: 0, adSpend: 0, profit: 0, roas: null });
   const [single] = compare(f, [store]);
-  assert.equal(single.timeline[26].roas, 4);
+  assert.equal(single.timeline[26].roas, 4); assert.equal(single.timeline[26].profit, 15);
   f.stores[1] = { ...f.stores[1], currency: "USD" };
   assert.deepEqual(compare(f).map((r) => r.timeline[26].revenue), [40, 100]);
+  assert.deepEqual(compare(f).map((r) => r.timeline[26].profit), [15, 39]);
 });
 
 test("ROAS timeline keeps split receipts on their financial dates and excludes non-sales mappings", () => {
@@ -639,19 +640,33 @@ test("ROAS timeline keeps split receipts on their financial dates and excludes n
   assert.equal(r.timeline[0].revenue, 30); assert.equal(r.timeline[0].roas, null);
   assert.equal(r.timeline[1].revenue, 10); assert.equal(r.timeline[1].adSpend, 5); assert.equal(r.timeline[1].roas, 2);
   assert.equal(r.revenue, 40); assert.equal(r.adSpend, 5);
+  assert.deepEqual(r.timeline.slice(0, 2).map((p) => p.profit), [15, 5]);
+  assert.equal(r.timeline.reduce((sum, p) => sum + p.profit, 0), r.profit);
+});
+
+test("daily profits reconcile with weighted margin across stores, losses and idle days", () => {
+  const f = comparisonFixture();
+  f.transactions[2].date = "2026-10-28";
+  f.transactions[3].date = "2026-10-30";
+  const [r] = compare(f);
+  assert.deepEqual(r.timeline.slice(26).map((p) => p.profit), [15, 75, 0, -40, 0]);
+  assert.equal(r.timeline.reduce((sum, p) => sum + p.profit, 0), r.profit);
+  assert.equal(r.profitMargin, 50 / 140 * 100);
 });
 
 test("ROAS timeline distinguishes zero sales from zero spend and unavailable configuration", () => {
   const f = comparisonFixture();
   f.transactions = [tx("ad", "ads", "expense", 10)];
   assert.equal(compare(f, [store])[0].timeline[26].roas, 0);
+  assert.equal(compare(f, [store])[0].timeline[26].profit, -10);
   f.transactions = [sale("o1")]; f.products = [];
   const [r] = compare(f, [store]);
+  assert.ok(r.timeline.every((p) => p.profit === null));
   assert.equal(r.timeline[26].revenue, 40); assert.equal(r.timeline[26].roas, null);
   for (const field of ["salesCategoryIds", "advertisingCategoryIds"]) {
     const missing = { ...store, profitSettings: { ...settings, [field]: ["deleted-category"] } };
     const [incomplete] = compare(f, [missing]);
-    assert.ok(incomplete.timeline.every((p) => p.roas === null));
+    assert.ok(incomplete.timeline.every((p) => p.roas === null && p.profit === null));
     assert.ok(incomplete.timeline.every((p) => p[field === "salesCategoryIds" ? "revenue" : "adSpend"] === null));
   }
 });
@@ -663,7 +678,9 @@ test("long ROAS ranges use monthly and yearly weighted buckets, clipping partial
   assert.equal(monthly.granularity, "month"); assert.equal(monthly.timeline.length, 5);
   assert.equal(monthly.timeline[0].roas, 4); assert.equal(monthly.timeline[0].revenue, 40);
   assert.equal(monthly.timeline[4].adSpend, 0);
+  assert.equal(monthly.timeline[0].profit, 15);
   const [yearly] = compare(f, [store], { start: "2020-01-01", end: "2026-10-28", error: null });
   assert.equal(yearly.granularity, "year"); assert.equal(yearly.timeline.length, 7);
   assert.equal(yearly.timeline[6].roas, 54);
+  assert.equal(yearly.timeline[6].profit, yearly.profit);
 });

@@ -4,12 +4,13 @@ import { useI18n } from "./language-provider";
 import { formatPercentage, formatReportDate } from "@/lib/language-format";
 import { getIntlLocale } from "@/lib/i18n";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, Percent, Target } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+import { AlertCircle, ArrowUpRight, Target } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { type ReportRange } from "@/lib/store-analytics";
 import type { StoresProfitabilityReport } from "@/lib/stores-profitability";
 import type { Store, StoreFolder } from "@/lib/types";
+import { StoresProfitSummary } from "./stores-profit-summary";
 import { Modal } from "./modal";
 import { ReportStoreSelect } from "./report-store-select";
 
@@ -17,8 +18,10 @@ const percent = formatPercentage;
 const ratio = (value: number | null) => value === null ? "—" : `${value.toLocaleString(getIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
 const tone = (value: number | null) => value === null ? "text-muted" : value < 0 ? "text-danger" : "text-success";
 
-export function StoresProfitabilityModal({ reports, range, stores, folders, selectedIds, onSelectionChange, onClose, onSelect }: {
+export function StoresProfitabilityModal({ reports, report, onCurrencyChange, range, stores, folders, selectedIds, onSelectionChange, onClose, onSelect }: {
   reports: StoresProfitabilityReport[];
+  report: StoresProfitabilityReport | undefined;
+  onCurrencyChange: (currency: Store["currency"]) => void;
   range: ReportRange;
   stores: Store[];
   folders: StoreFolder[];
@@ -28,9 +31,7 @@ export function StoresProfitabilityModal({ reports, range, stores, folders, sele
   onSelect: (id: string) => void;
 }) {
   const { t, reportMoney } = useI18n();
-  const [currency, setCurrency] = useState<Store["currency"]>(reports[0]?.currency ?? "AZN");
   const summary = useRef<HTMLDivElement>(null);
-  const report = reports.find((item) => item.currency === currency) ?? reports[0];
 
   useEffect(() => {
     const previousFocus = document.activeElement;
@@ -58,7 +59,7 @@ export function StoresProfitabilityModal({ reports, range, stores, folders, sele
     };
   }, [onClose]);
 
-  const amount = (value: number | null) => value === null ? "—" : reportMoney(value, report?.currency ?? currency);
+  const amount = (value: number | null) => value === null || !report ? "—" : reportMoney(value, report.currency);
   const chosen = stores.filter((store) => selectedIds.includes(store.id));
   const storeCount = chosen.length;
   const costs = report ? [{ label: t("Ürün alış maliyeti"), value: report.purchaseCost }, { label: t("Kargo maliyeti"), value: report.shippingCost }, { label: t("Paket maliyeti"), value: report.packagingCost }] : [];
@@ -71,15 +72,9 @@ export function StoresProfitabilityModal({ reports, range, stores, folders, sele
       {range.error ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-4 text-xs text-danger">{t(range.error)}</p> : !report ? <div className="rounded-lg border border-dashed border-line px-4 py-12 text-center"><Target size={26} className="mx-auto text-muted"/><p className="mt-3 text-sm font-medium text-ink">{t("Hesaplama için mağaza seçin")}</p><p className="mt-2 text-xs text-muted">{t("Yukarıdaki menüden bir veya birkaç mağaza ekleyebilirsiniz.")}</p></div> : <>
       {reports.length > 1 && <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs leading-5 text-muted">{t("Farklı para birimleri ayrı hesaplanır.")}</p>
-        <label className="flex items-center gap-2 text-xs text-muted">{t("Para birimi")}<select aria-label={t("Kârlılık para birimi")} value={report.currency} onChange={(event) => setCurrency(event.target.value as Store["currency"])} className="input !w-auto !py-2">{reports.map((item) => <option key={item.currency} value={item.currency}>{item.currency} · {item.rows.length} {t(" mağaza")}</option>)}</select></label>
+        <label className="flex items-center gap-2 text-xs text-muted">{t("Para birimi")}<select aria-label={t("Kârlılık para birimi")} value={report.currency} onChange={(event) => onCurrencyChange(event.target.value as Store["currency"])} className="input !w-auto !py-2">{reports.map((item) => <option key={item.currency} value={item.currency}>{item.currency} · {item.rows.length} {t(" mağaza")}</option>)}</select></label>
       </div>}
-      <div className="rounded-xl border border-success/25 bg-surface p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-5">
-          <div><p className="flex items-center gap-2 text-sm font-medium text-ink"><Percent size={16}/>{t("Toplam kârlılık oranı")}</p><p className={`mt-3 text-4xl font-semibold tracking-tight sm:text-5xl ${tone(report.profitMargin)}`}>{percent(report.profitMargin)}</p><p className="mt-3 text-xs font-medium text-ink">{t("Satış hacmine göre ağırlıklı kârlılık")}</p><p className="mt-1 text-xs leading-5 text-muted">{t("Toplam ürün kârı / toplam satış geliri × 100")}</p></div>
-          <div className="sm:text-right"><p className="text-xs text-muted">{t("Toplam ürün kârı")}</p><p className={`mt-2 text-2xl font-semibold ${tone(report.profit)}`}>{amount(report.profit)}</p><p className="mt-2 text-xs text-muted">{report.rows.length} {t(" mağaza · ")}{report.currency}</p></div>
-        </div>
-        {report.profitMargin === null && <p className="mt-4 border-t border-success/25 pt-3 text-xs leading-5 text-muted">{report.incompleteStores.length ? t("Eksik bilgiler tamamlandığında toplam kâr ve oran hesaplanır.") : t("Kârlılık oranı için bu dönemde satış geliri bulunmalı.")}</p>}
-      </div>
+      <StoresProfitSummary report={report}/>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         <Metric label={t("Toplam satış geliri")} value={amount(report.revenue)}/>
         <Metric label={t("Toplam reklam harcaması")} value={amount(report.adSpend)}/>

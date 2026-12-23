@@ -1687,6 +1687,16 @@ export const TRANSLATIONS: Record<string, readonly [string, string, string]> = {
     "ROAS performance",
     "Показатель ROAS"
   ],
+  "Ürün kârı = satış geliri − ürün alış maliyeti − kargo − paket − reklam.": [
+    "Məhsul mənfəəti = satış gəliri − alış dəyəri − çatdırılma − qablaşdırma − reklam.",
+    "Product profit = sales revenue − purchase cost − shipping − packaging − advertising.",
+    "Прибыль по товарам = выручка от продаж − закупочная стоимость − доставка − упаковка − реклама."
+  ],
+  "ROAS kazancı": ["ROAS mənfəəti", "ROAS profit", "Прибыль по ROAS"],
+  "Günlük kâr": ["Gündəlik mənfəət", "Daily profit", "Прибыль за день"],
+  "Aylık kâr": ["Aylıq mənfəət", "Monthly profit", "Прибыль за месяц"],
+  "Yıllık kâr": ["İllik mənfəət", "Yearly profit", "Прибыль за год"],
+  "Ortalama kârlılık": ["Orta gəlirlilik", "Average profit margin", "Средняя рентабельность"],
   "ROAS değişimi": [
     "ROAS dəyişimi",
     "ROAS trend",

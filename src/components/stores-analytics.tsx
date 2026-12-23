@@ -16,9 +16,10 @@ import { ReportDetails } from "./report-details";
 import { StoreSalesReport } from "./store-sales-report";
 import { Field } from "./modal";
 import { StoreFlowDetailModal } from "./store-flow-detail-modal";
+import { StoresProfitSummary } from "./stores-profit-summary";
 import { StoresProfitabilityModal } from "./stores-profitability-modal";
 
-const METRICS: { id: ReportMetric; label: string }[] = [{ id: "flow", label: "Gelir ve gider akışı" }, { id: "all", label: "Finans özeti" }, { id: "sales", label: "Satış adedi" }, { id: "income", label: "Gelir" }, { id: "expense", label: "Gider" }, { id: "profit", label: "Kâr / zarar" }];
+const METRICS: { id: ReportMetric; label: string }[] = [{ id: "flow", label: "Gelir ve gider akışı" }, { id: "roasProfit", label: "ROAS kazancı" }, { id: "all", label: "Finans özeti" }, { id: "sales", label: "Satış adedi" }, { id: "income", label: "Gelir" }, { id: "expense", label: "Gider" }, { id: "profit", label: "Kâr / zarar" }];
 const VIEWS: { id: ReportView; label: string }[] = [{ id: "time", label: "Zaman" }, { id: "stores", label: "Mağazalar" }, { id: "folders", label: "Klasörler" }, { id: "categories", label: "Kategoriler" }];
 const SERIES = [{ key: "income", label: "Gelir", color: "var(--success)" }, { key: "expense", label: "Gider", color: "var(--danger)" }, { key: "profit", label: "Kâr / zarar", color: "var(--info)" }] as const;
 
@@ -39,16 +40,20 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
   const closeProfitability = useCallback(() => setProfitabilityOpen(false), []);
   const filtersId = useId();
   const isSales = metric === "sales";
+  const isRoas = metric === "roasProfit";
+  const showProfitability = profitabilityOpen || isRoas;
   const scoped = useMemo(() => scopedReportStores(stores, folders, "all", status), [stores, folders, status]);
   const selected = useMemo(() => scoped.filter((store) => included === null || included.includes(store.id)), [scoped, included]);
   const categoryOptions = useMemo(() => reportCategoryOptions(stores, categories, transactions), [stores, categories, transactions]);
   const selectedIds = useMemo(() => new Set(selected.map((store) => store.id)), [selected]);
   const profitabilityRange = useMemo(() => getReportRange(period, customStart, customEnd, transactions.filter((item) => selectedIds.has(item.storeId))), [period, customStart, customEnd, transactions, selectedIds]);
-  const profitabilityReports = useMemo(() => profitabilityOpen ? buildStoresProfitability(selected, stores, categories, transactions, orders, products, profitabilityRange) : [], [profitabilityOpen, selected, stores, categories, transactions, orders, products, profitabilityRange]);
-  const range = useMemo(() => getReportRange(period, customStart, customEnd, isSales ? orders.filter((item) => selectedIds.has(item.storeId) && matchesSalesStatus(item, salesStatus)).map((item) => ({ date: orderCreatedDate(item) ?? "" })) : transactions.filter((item) => selectedIds.has(item.storeId))), [period, customStart, customEnd, transactions, selectedIds, isSales, orders, salesStatus]);
-  const reports = useMemo(() => isSales ? [] : buildStoreReports(selected, categories, transactions, range, category, folders), [selected, categories, transactions, range, category, folders, isSales]);
+  const profitabilityReports = useMemo(() => showProfitability ? buildStoresProfitability(selected, stores, categories, transactions, orders, products, profitabilityRange) : [], [showProfitability, selected, stores, categories, transactions, orders, products, profitabilityRange]);
+  const range = useMemo(() => isSales ? getReportRange(period, customStart, customEnd, orders.filter((item) => selectedIds.has(item.storeId) && matchesSalesStatus(item, salesStatus)).map((item) => ({ date: orderCreatedDate(item) ?? "" }))) : profitabilityRange, [period, customStart, customEnd, selectedIds, isSales, orders, salesStatus, profitabilityRange]);
+  const reports = useMemo(() => isSales || isRoas ? [] : buildStoreReports(selected, categories, transactions, range, category, folders), [selected, categories, transactions, range, category, folders, isSales, isRoas]);
   const salesReport = useMemo(() => isSales ? buildSalesReport(selected, folders, orders, range, salesStatus) : null, [isSales, selected, folders, orders, range, salesStatus]);
   const report = reports.find((item) => item.currency === currency) ?? reports[0];
+  const profitReport = profitabilityReports.find((item) => item.currency === currency) ?? profitabilityReports[0];
+  const currencyReports = isRoas ? profitabilityReports : reports;
   const selectedCategory = categoryOptions.find((item) => item.key === category);
   const includedIds = stores.filter((store) => included === null || included.includes(store.id)).map((store) => store.id);
 
@@ -57,13 +62,13 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
 
   const activeFilters = [
     status !== "all" ? status === "active" ? t("Aktif mağazalar") : t("Duraklatılmış mağazalar") : null,
-    isSales ? salesStatus !== "valid" ? ({ all: t("İptaller dahil"), active: t("Devam eden siparişler"), completed: t("Teslim edilen siparişler"), cancelled: t("İptal edilen siparişler") } as const)[salesStatus] : null : category !== "all" ? selectedCategory?.name ?? t("Silinmiş kategori") : null,
+    isSales ? salesStatus !== "valid" ? ({ all: t("İptaller dahil"), active: t("Devam eden siparişler"), completed: t("Teslim edilen siparişler"), cancelled: t("İptal edilen siparişler") } as const)[salesStatus] : null : !isRoas && category !== "all" ? selectedCategory?.name ?? t("Silinmiş kategori") : null,
   ].filter(Boolean);
   const resetFilters = () => { setStatus("all"); setCategory("all"); setSalesStatus("valid"); };
 
   return <section aria-label={t("Mağazalar finans raporu")} className="panel rounded-xl p-4 sm:p-6">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div><h3 className="text-base font-semibold">{isSales ? t("Satış özeti") : t("Finans özeti")}</h3><p className="mt-1 text-xs leading-5 text-muted">{isSales ? t("Her gün kaç sipariş geldiğini takip edin.") : t("Mağazalarınızın gelir, gider ve kârını birlikte inceleyin.")}</p></div>
+      <div><h3 className="text-base font-semibold">{isSales ? t("Satış özeti") : isRoas ? t("ROAS kazancı") : t("Finans özeti")}</h3><p className="mt-1 text-xs leading-5 text-muted">{isSales ? t("Her gün kaç sipariş geldiğini takip edin.") : isRoas ? t("Ürün kârı = satış geliri − ürün alış maliyeti − kargo − paket − reklam.") : t("Mağazalarınızın gelir, gider ve kârını birlikte inceleyin.")}</p></div>
       <div className="flex flex-wrap gap-2"><button type="button" aria-haspopup="dialog" disabled={!scoped.length || Boolean(profitabilityRange.error)} onClick={() => setProfitabilityOpen(true)} className="flex min-h-10 items-center gap-2 rounded-lg border border-success/25 bg-success-soft px-3 text-xs font-semibold text-success hover:bg-success-soft disabled:cursor-not-allowed disabled:opacity-40"><Target size={15}/>{t("ROAS ve kârlılık")}</button><button type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(!filtersOpen)} className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition ${filtersOpen || activeFilters.length ? "border-success/25 bg-success-soft text-success" : "border-line text-muted hover:bg-ink/5"}`}><SlidersHorizontal size={15}/>{t("Filtreler")}{activeFilters.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-md bg-success-soft px-1 text-[12px]">{activeFilters.length}</span>}</button></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
@@ -76,18 +81,19 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
       <div className="mb-4 flex items-center justify-between gap-2"><h4 className="text-sm font-semibold">{t("Ek filtreler")}</h4><button type="button" onClick={resetFilters} className="min-h-9 rounded-lg px-2 text-xs text-success hover:bg-ink/5">{t("Sıfırla")}</button></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("Mağaza durumu")}><select aria-label={t("Rapor mağaza durumu")} className="input" value={status} onChange={(event) => setStatus(event.target.value as StatusScope)}><option value="all">{t("Tüm mağaza durumları")}</option><option value="active">{t("Yalnızca aktif")}</option><option value="paused">{t("Yalnızca duraklatılmış")}</option></select></Field>
-        {isSales ? <Field label={t("Sipariş durumu")}><select aria-label={t("Satış adedi sipariş durumu")} className="input" value={salesStatus} onChange={(event) => setSalesStatus(event.target.value as SalesStatus)}><option value="valid">{t("İptaller hariç")}</option><option value="all">{t("İptaller dahil tümü")}</option><option value="active">{t("Devam eden siparişler")}</option><option value="completed">{t("Teslim edilen siparişler")}</option><option value="cancelled">{t("İptal edilen siparişler")}</option></select></Field> : <Field label={t("Kategori")}><select aria-label={t("Rapor kategorisi")} className="input" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">{t("Tüm kategoriler")}</option>{(["income", "expense"] as const).map((type) => <optgroup key={type} label={type === "income" ? t("Gelir kategorileri") : t("Gider kategorileri")}>{categoryOptions.filter((item) => item.type === type).map((item) => <option key={item.key} value={item.key}>{item.name} · {type === "income" ? t("Gelir") : t("Gider")}</option>)}</optgroup>)}{category !== "all" && !selectedCategory && <option value={category}>{t("Seçili kategori artık yok")}</option>}</select></Field>}
+        {isSales ? <Field label={t("Sipariş durumu")}><select aria-label={t("Satış adedi sipariş durumu")} className="input" value={salesStatus} onChange={(event) => setSalesStatus(event.target.value as SalesStatus)}><option value="valid">{t("İptaller hariç")}</option><option value="all">{t("İptaller dahil tümü")}</option><option value="active">{t("Devam eden siparişler")}</option><option value="completed">{t("Teslim edilen siparişler")}</option><option value="cancelled">{t("İptal edilen siparişler")}</option></select></Field> : !isRoas && <Field label={t("Kategori")}><select aria-label={t("Rapor kategorisi")} className="input" value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">{t("Tüm kategoriler")}</option>{(["income", "expense"] as const).map((type) => <optgroup key={type} label={type === "income" ? t("Gelir kategorileri") : t("Gider kategorileri")}>{categoryOptions.filter((item) => item.type === type).map((item) => <option key={item.key} value={item.key}>{item.name} · {type === "income" ? t("Gelir") : t("Gider")}</option>)}</optgroup>)}{category !== "all" && !selectedCategory && <option value={category}>{t("Seçili kategori artık yok")}</option>}</select></Field>}
       </div>
     </div>
     {activeFilters.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2" aria-label={t("Etkin rapor filtreleri")}>{activeFilters.map((label) => <span key={label} className="rounded-lg bg-success-soft px-2.5 py-1.5 text-[12px] text-muted">{label}</span>)}<button type="button" onClick={resetFilters} className="min-h-9 px-2 text-xs text-muted underline underline-offset-4">{t("Sıfırla")}</button></div>}
     {range.error ? <p role="alert" className="mt-4 rounded-lg border border-danger/30 bg-danger-soft p-3 text-xs text-danger">{t(range.error)}</p> : !selected.length ? <div className="py-14 text-center"><StoreIcon size={28} className="mx-auto text-muted"/><p className="mt-3 text-sm text-ink">{t("Rapor için en az bir mağaza seçin.")}</p><button type="button" onClick={() => { resetFilters(); setIncluded(null); }} className="mt-3 rounded-lg border border-success/25 px-4 py-2.5 text-xs text-success">{t("Mağazaları yeniden seç")}</button></div> : <>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <p className="text-xs text-muted">{isSales ? selected.length : report?.storeCount ?? 0} {t(" mağaza · ")}{range.start.split("-").reverse().join(".")} — {range.end.split("-").reverse().join(".")}</p>
+        <p className="text-xs text-muted">{isSales ? selected.length : isRoas ? profitReport?.rows.length : report?.storeCount ?? 0} {t(" mağaza · ")}{range.start.split("-").reverse().join(".")} — {range.end.split("-").reverse().join(".")}</p>
         <div className="flex flex-wrap items-center gap-2">
-          {!isSales && reports.length > 1 && <select aria-label={t("Rapor para birimi")} value={report?.currency ?? ""} onChange={(event) => setCurrency(event.target.value as Store["currency"])} className="input !w-auto !py-2">{reports.map((item) => <option key={item.currency} value={item.currency}>{item.currency}</option>)}</select>}
-          <select aria-label={t("Grafik kırılımı")} className="input !w-auto !py-2 text-xs" value={view} onChange={(event) => setView(event.target.value as ReportView)}>{VIEWS.filter((item) => !isSales || item.id !== "categories").map((item) => <option key={item.id} value={item.id}>{item.id === "time" ? t("Zamana göre") : item.id === "stores" ? t("Mağazalara göre") : item.id === "folders" ? t("Klasörlere göre") : t("Kategorilere göre")}</option>)}</select>
+          {currencyReports.length > 1 && <select aria-label={t("Rapor para birimi")} value={(isRoas ? profitReport : report)?.currency ?? ""} onChange={(event) => setCurrency(event.target.value as Store["currency"])} className="input !w-auto !py-2">{currencyReports.map((item) => <option key={item.currency} value={item.currency}>{item.currency}</option>)}</select>}
+          {!isRoas && <select aria-label={t("Grafik kırılımı")} className="input !w-auto !py-2 text-xs" value={view} onChange={(event) => setView(event.target.value as ReportView)}>{VIEWS.filter((item) => !isSales || item.id !== "categories").map((item) => <option key={item.id} value={item.id}>{item.id === "time" ? t("Zamana göre") : item.id === "stores" ? t("Mağazalara göre") : item.id === "folders" ? t("Klasörlere göre") : t("Kategorilere göre")}</option>)}</select>}
         </div>
       </div>
+      {isRoas && profitReport && <div className="mt-4"><StoresProfitSummary report={profitReport}/></div>}
       {salesReport && <StoreSalesReport report={salesReport} view={view === "categories" ? "time" : view}/>}
       {!isSales && report && <>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -105,7 +111,7 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
         </ReportDetails>
       </>}
     </>}
-    {profitabilityOpen && <StoresProfitabilityModal stores={scoped} folders={folders} selectedIds={[...selectedIds]} onSelectionChange={(ids) => setIncluded(ids.length === stores.length ? null : ids)} reports={profitabilityReports} range={profitabilityRange} onClose={closeProfitability} onSelect={(id) => { closeProfitability(); onSelect(id); }}/>}
+    {profitabilityOpen && <StoresProfitabilityModal stores={scoped} folders={folders} selectedIds={[...selectedIds]} onSelectionChange={(ids) => setIncluded(ids.length === stores.length ? null : ids)} reports={profitabilityReports} report={profitReport} onCurrencyChange={setCurrency} range={profitabilityRange} onClose={closeProfitability} onSelect={(id) => { closeProfitability(); onSelect(id); }}/>}
   </section>;
 }
 

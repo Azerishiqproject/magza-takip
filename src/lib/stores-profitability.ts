@@ -29,17 +29,24 @@ export function buildStoresProfitability(selected: Store[], stores: Store[], cat
     const revenue = salesReady ? sum(({ result }) => result.revenue) : null;
     const adSpend = advertisingReady ? sum(({ result }) => result.adSpend) : null;
     const profit = costsReady && advertisingReady ? sum(({ result }) => result.profit!) : null;
-    const buckets = new Map(dates.map((date) => [format(date, "yyyy-MM-dd").slice(0, idLength), { revenue: 0, adSpend: 0 }]));
-    for (const { result } of members) for (const record of result.roasRecords) {
-      const bucket = buckets.get(record.date.slice(0, idLength))!;
-      bucket.revenue += moneyCents(record.revenue);
-      bucket.adSpend += moneyCents(record.adSpend);
+    const buckets = new Map(dates.map((date) => [format(date, "yyyy-MM-dd").slice(0, idLength), { revenue: 0, adSpend: 0, cost: 0 }]));
+    for (const { result } of members) {
+      for (const record of result.roasRecords) {
+        const bucket = buckets.get(record.date.slice(0, idLength))!;
+        bucket.revenue += moneyCents(record.revenue);
+        bucket.adSpend += moneyCents(record.adSpend);
+      }
+      // Split receipts keep their payment dates. Charge each package once, on its first receipt.
+      for (const order of result.orderResults) {
+        if (order.totalCost !== null) buckets.get(order.date.slice(0, idLength))!.cost += moneyCents(order.totalCost);
+      }
     }
     const timeline = [...buckets].map(([id, bucket]) => ({
       id,
       label: id.split("-").reverse().join("."),
       revenue: salesReady ? bucket.revenue / 100 : null,
       adSpend: advertisingReady ? bucket.adSpend / 100 : null,
+      profit: profit === null ? null : (bucket.revenue - bucket.cost - bucket.adSpend) / 100,
       roas: salesReady && advertisingReady && bucket.adSpend > 0 ? bucket.revenue / bucket.adSpend : null,
     }));
     return {
