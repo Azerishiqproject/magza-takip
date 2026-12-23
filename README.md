@@ -34,6 +34,7 @@ Shopify mağazaları için çoklu mağaza, gelir/gider, kategori ve kârlılık 
 - Aynı ad ve türdeki mağaza kategorilerini birleştirme; farklı para birimlerini ayrı raporlama
 - Ayrı Raporlar / Mağazalarım görünümleri; mağaza arama ve tek Yönet ekranından düzenleme, duraklatma, klasör değiştirme ve silme
 - Soldaki menüden **Brand Publisher**: markaların video kuyruğu, açıklama metinleri, takvimi, hesapları ve yayın geçmişi
+- Soldaki menüden **WhatsApp Siparişleri**: sipariş botunu mağaza bazında açıp kapatma, siparişleri onaylama, müşteri sohbetlerini yanıtlama
 - Responsive masaüstü/mobil arayüz
 - Firebase Firestore gerçek zamanlı veri katmanı
 - Firebase erişilemezse otomatik demo veri modu
@@ -93,6 +94,33 @@ Instagram/TikTok hesabı bağlama ve Drive kurulumu Brand Publisher panelinde ya
 
 ```
 BRAND_PUBLISHER_URL=http://127.0.0.1:3187
+NEXT_PUBLIC_DEMO_MODE=true
+```
+
+## WhatsApp Siparişleri
+
+Soldaki **Sosyal medya → WhatsApp Siparişleri** bölümü, ayrı çalışan WhatsApp sipariş botunu Mithra'nın kendi sayfalarında gösterir. Bot, Shopify'a gelen her siparişte müşteriye WhatsApp'tan yazar, müşteri konum gönderince siparişi onaylar ve soruları yanıtlar. Müşteri, sipariş ve sohbet verileri botta kalır; Mithra hiçbirinin kopyasını tutmaz ve Firestore'a yazmaz. Bölüm bir hata verirse hata kendi içinde kalır.
+
+- **Genel bakış:** bugünün sayıları, teknik sorunlar ve mağaza kartları. Bot mağaza bazında veya tüm mağazalarda açılır, kapatılır, bugünlük kapatılır ya da belirli saatlerde çalıştırılır.
+- **Siparişler:** mağaza, durum ve arama filtreleri; konum beklemeden elle onaylama, ulaşmayan sipariş mesajını yeniden gönderme, konumu ve Shopify siparişini açma.
+- **Sohbetler:** yanıt bekleyen müşteriler, mesaj geçmişi, müşteriye yanıt yazma, sohbeti bota geri verme, müşteriye sipariş mesajı gönderimini durdurma.
+
+**Dil:** Bölüm, Mithra'da seçilen dili kullanır; metinleri `src/lib/whatsapp/messages.ts` içindedir. Botun kendi cümleleri (sorunlar, ret nedenleri) ve müşteri mesajları geldiği gibi, Azerbaycanca gösterilir.
+
+**Giriş:** Bölüm müşterilerin telefon numaralarını gösterdiği ve gerçek müşterilere yazdığı için botun panel parolasıyla (botun sunucusundaki `PANEL_PASSWORD`) açılır. Oturumun süresini bot belirler, **Kilitle** ile hemen kapanır.
+
+**Nasıl bağlanır:**
+
+1. Sayfa yalnızca Mithra'nın `/api/whatsapp/...` adresleriyle konuşur (`src/lib/whatsapp/proxy.ts`). Köprü sadece listelenen adresleri ve bilinen sorgu alanlarını geçirir, değişiklikleri yalnızca Mithra'nın kendi sayfasından kabul eder. Brand Publisher köprüsüyle ortak kısım `src/lib/bridge.ts` içindedir.
+2. Oturum anahtarı `HttpOnly`, `SameSite=Strict` bir çerezdedir; sayfadaki kod onu okuyamaz. Botun adresi ve anahtarı tarayıcıya hiç gönderilmez.
+3. Her yanıt, bir kez üretilen bir anahtarla gider. Bağlantı koptuğu için yeniden denenen mesaj müşteriye ikinci kez ulaşmaz.
+
+**Ayar:** Vercel'de ek ayar gerekmez, canlı botun adresi kullanılır. Başka her yerde `WHATSAPP_BOT_URL` verilmelidir; verilmezse bölüm bağlı olmadığını söyler. Böylece yerel denemeler yanlışlıkla gerçek müşterilere yazmaz. Botun sunucusu kullanılmadığında uyur; ilk yanıt bir dakika kadar sürebilir ve sayfa bunu söyler.
+
+**Yerelde denemek için** bot gerekmez. `.env.local` içine aşağıdakileri yazın: sunucu, bellekte duran örnek mağaza, sipariş ve sohbetlerle yanıt verir; herhangi bir parola kabul edilir ve hiçbir yere mesaj gitmez. `WHATSAPP_DEMO` Vercel'de yok sayılır.
+
+```
+WHATSAPP_DEMO=true
 NEXT_PUBLIC_DEMO_MODE=true
 ```
 

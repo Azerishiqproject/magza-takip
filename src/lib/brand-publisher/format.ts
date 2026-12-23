@@ -52,6 +52,7 @@ function date(iso: string, timeZone: string, length: "short" | "long"): string {
 /** Always 24 hours, like the schedule itself. */
 export const clock = (iso: string, timeZone: string) => part(iso, timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, "tr-TR");
 export const day = (iso: string, timeZone: string) => date(iso, timeZone, "long");
+export const shortDay = (iso: string, timeZone: string) => date(iso, timeZone, "short");
 export const dayAndClock = (iso: string, timeZone: string) => `${date(iso, timeZone, "short")} ${clock(iso, timeZone)}`;
 
 type Outlook = { tone: Tone; title: string; detail: string };

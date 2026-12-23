@@ -22,6 +22,8 @@ import { StorePicker } from "./store-picker";
 import { ProfitabilityPanel } from "./profitability-panel";
 import { AppearanceSettings } from "./appearance-settings";
 import { BrandPublisherView, UploadNotices } from "./brand-publisher";
+import { WhatsAppView } from "./whatsapp";
+import { t as whatsApp } from "@/lib/whatsapp/text";
 import { BrandLogo } from "./brand-logo";
 import { OverviewInsightCard } from "./overview-insight-card";
 
@@ -115,10 +117,10 @@ export function Dashboard() {
       <Sidebar view={view} setView={setView} open={mobileOpen} onClose={() => setMobileOpen(false)} />
       <div className="min-w-0 max-w-full flex-1 overflow-x-clip">
         <header className="glass-surface sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-surface px-4 md:px-6">
-          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><div className="mb-0.5 lg:hidden"><BrandLogo className="w-[72px]"/></div><p className="hidden text-[12px] uppercase tracking-[.06em] text-muted lg:block">{view === "publisher" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : view === "products" ? t("Ürünler ve stok") : view === "import-cost" ? t("İthalat maliyeti") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : t("Mağazalar")}</h1></div></div>
+          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><div className="mb-0.5 lg:hidden"><BrandLogo className="w-[72px]"/></div><p className="hidden text-[12px] uppercase tracking-[.06em] text-muted lg:block">{view === "publisher" || view === "whatsapp" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : view === "products" ? t("Ürünler ve stok") : view === "import-cost" ? t("İthalat maliyeti") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : view === "whatsapp" ? whatsApp("WhatsApp Siparişleri") : t("Mağazalar")}</h1></div></div>
           <div className="flex items-center gap-2">
             {isDemo && <span className="hidden rounded-full border border-line-strong bg-success-soft px-2.5 py-1 text-[12px] font-semibold text-success sm:block">{t("DEMO VERİSİ")}</span>}
-            {view !== "publisher" && !isImportCost && <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}
+            {view !== "publisher" && view !== "whatsapp" && !isImportCost && <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}
 
           </div>
         </header>
@@ -134,7 +136,8 @@ export function Dashboard() {
           <UploadNotices />
           {view === "settings" && <AppearanceSettings/>}
           {view === "publisher" && <BrandPublisherView />}
-          {!activeStore && !isImportCost && view !== "stores" && view !== "settings" && view !== "publisher" && <div className="panel rounded-xl p-10 text-center"><h2 className="text-[18px] font-semibold">{t("Henüz mağaza yok")}</h2><p className="mt-2 text-[12px] text-muted">{t("Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.")}</p><button onClick={() => setModal("store")} className="mt-5 rounded-lg bg-accent px-4 py-3 text-[12px] font-bold text-on-accent">{t("Mağaza oluştur")}</button></div>}
+          {view === "whatsapp" && <WhatsAppView />}
+          {!activeStore && !isImportCost && view !== "stores" && view !== "settings" && view !== "publisher" && view !== "whatsapp" && <div className="panel rounded-xl p-10 text-center"><h2 className="text-[18px] font-semibold">{t("Henüz mağaza yok")}</h2><p className="mt-2 text-[12px] text-muted">{t("Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.")}</p><button onClick={() => setModal("store")} className="mt-5 rounded-lg bg-accent px-4 py-3 text-[12px] font-bold text-on-accent">{t("Mağaza oluştur")}</button></div>}
         </div>
       </div>
 
