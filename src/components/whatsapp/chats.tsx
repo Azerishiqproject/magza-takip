@@ -9,7 +9,7 @@ import { byDay, chatName, clock, lastLine, orderLabel, phone, safeUrl, since, te
 import { t } from "@/lib/whatsapp/text";
 import type { Chat, ChatDetails, ChatList, ChatMessage, Order, StoreStatus } from "@/lib/whatsapp/types";
 import { Button, Confirm, Empty, LoadError, Pill, Stale } from "../brand-publisher/ui";
-import { ICON_LINK, IconButton, LINK, Outside, Phrase, refreshAll, SearchBox, SlowNote, StoreSelect, useBot, useBotAction } from "./ui";
+import { ICON_LINK, IconButton, LINK, Outside, Phrase, refreshAll, SearchBox, SlowNote, useBot, useBotAction } from "./ui";
 
 export type ChatRef = { store: string; id: number };
 export type ChatFilter = "waiting" | "all";
@@ -18,10 +18,10 @@ const INSTAGRAM = "Instagram";
 /** A chat that is gone is said once, however many calls find out about it. */
 const GONE = "wa-gone";
 
-export function ChatsTab({ stores, store, onStore, filter, onFilter, open, onOpen, onLocked }: {
+export function ChatsTab({ stores, store, filter, onFilter, open, onOpen, onLocked }: {
   stores: StoreStatus[];
+  /** The store chosen for the whole section, or "" for all of them. */
   store: string;
-  onStore: (store: string) => void;
   filter: ChatFilter;
   onFilter: (filter: ChatFilter) => void;
   open: ChatRef | null;
@@ -57,7 +57,6 @@ export function ChatsTab({ stores, store, onStore, filter, onFilter, open, onOpe
                 <button key={id} type="button" aria-pressed={filter === id} onClick={() => onFilter(id)} className={`min-h-9 rounded-lg px-2 text-[12px] font-semibold transition ${filter === id ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}>{t(label)}</button>
               ))}
             </div>
-            <StoreSelect stores={stores} value={store} onChange={onStore} />
             <SearchBox value={q} onSearch={setQ} label={t("Müşteri adı veya telefon ara")} />
           </div>
           <div aria-busy={!settled} className={`min-h-0 flex-1 overflow-y-auto transition-opacity motion-reduce:transition-none ${data && !settled ? "opacity-60" : ""}`}>

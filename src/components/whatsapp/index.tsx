@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { signIn, signOut } from "@/lib/whatsapp/client";
 import { clearDrafts } from "@/lib/whatsapp/drafts";
 import { phone, totals } from "@/lib/whatsapp/format";
+import { chosenStore, readStore, saveStore, shownStores } from "@/lib/whatsapp/stores";
 import { t } from "@/lib/whatsapp/text";
 import type { Overview } from "@/lib/whatsapp/types";
 import { Isolate } from "../brand-publisher/isolate";
@@ -14,7 +15,7 @@ import { Field } from "../modal";
 import { ChatsTab, type ChatFilter, type ChatRef } from "./chats";
 import { OrdersTab, type OrderFilter } from "./orders";
 import { OverviewTab } from "./overview";
-import { refreshAll, SlowNote, useBot, useBotAction, Wait } from "./ui";
+import { refreshAll, SlowNote, StoreFilter, useBot, useBotAction, Wait, Waiting } from "./ui";
 
 const TABS = [
   { id: "overview", label: "Genel bakış" },
@@ -78,7 +79,8 @@ function SignIn({ ended, onDone }: { ended: boolean; onDone: () => void }) {
 
 function Workspace({ onLocked }: { onLocked: (ended: boolean) => void }) {
   const [tab, setTab] = useState<Tab>("overview");
-  const [store, setStore] = useState("");
+  // One store choice for the whole section, kept from the last visit.
+  const [store, setStore] = useState(readStore);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>({ status: "", q: "" });
   const [chatFilter, setChatFilter] = useState<ChatFilter | null>(null);
   const [chat, setChat] = useState<ChatRef | null>(null);
@@ -92,10 +94,19 @@ function Workspace({ onLocked }: { onLocked: (ended: boolean) => void }) {
   if (!data) return error ? <LoadError error={error} onRetry={reload} /> : <Wait label={t("WhatsApp Siparişleri yükleniyor")} />;
 
   const stores = data.stores ?? [];
-  const waiting = totals(stores).waiting;
-  const chosen = stores.some((item) => item.key === store) ? store : "";
-  const testing = stores.filter((item) => item.mode === "test").map((item) => item.name);
+  // A remembered store the bot no longer has shows all stores instead.
+  const chosen = chosenStore(stores, store);
+  const visible = shownStores(stores, chosen);
+  const waiting = totals(visible).waiting;
+  const testing = visible.filter((item) => item.mode === "test").map((item) => item.name);
   const number = phone(data.number);
+
+  const choose = (next: string) => {
+    setStore(next);
+    saveStore(next);
+    // An open chat of another store has no place among this store's chats.
+    if (next && chat && chat.store !== next) setChat(null);
+  };
 
   const show = (next: Tab) => {
     // The first look at the chats starts with the customers who wait, when there are any.
@@ -106,6 +117,11 @@ function Workspace({ onLocked }: { onLocked: (ended: boolean) => void }) {
     setChat(next);
     setChatFilter("all");
     setTab("chats");
+    window.scrollTo({ top: 0 });
+  };
+  const openOrders = (status: OrderFilter["status"]) => {
+    setOrderFilter({ status, q: "" });
+    setTab("orders");
     window.scrollTo({ top: 0 });
   };
 
@@ -145,6 +161,7 @@ function Workspace({ onLocked }: { onLocked: (ended: boolean) => void }) {
         </p>
       )}
 
+      <StoreFilter stores={stores} value={chosen} onChange={choose} />
       <div role="tablist" aria-label={t("WhatsApp Siparişleri bölümleri")} className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-surface-muted p-1">
         {TABS.map(({ id, label }, index) => (
           <button
@@ -165,18 +182,14 @@ function Workspace({ onLocked }: { onLocked: (ended: boolean) => void }) {
             className={`inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-4 text-[12px] font-semibold transition ${tab === id ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}
           >
             {t(label)}
-            {id === "chats" && waiting > 0 && (
-              <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-[12px] leading-none font-bold tabular-nums text-warning">
-                <span aria-hidden>{waiting}</span><span className="sr-only">{t("{0} müşteri yanıt bekliyor", [waiting])}</span>
-              </span>
-            )}
+            {id === "chats" && <Waiting count={waiting} />}
           </button>
         ))}
       </div>
       <div id="wa-panel" role="tabpanel" aria-labelledby={`wa-tab-${tab}`}>
-        {tab === "overview" && <OverviewTab data={data} onWaiting={() => { setChatFilter("waiting"); setTab("chats"); }} onLocked={lock} />}
-        {tab === "orders" && <OrdersTab stores={stores} store={chosen} onStore={setStore} filter={orderFilter} onFilter={setOrderFilter} onChat={openChat} onLocked={lock} />}
-        {tab === "chats" && <ChatsTab stores={stores} store={chosen} onStore={setStore} filter={chatFilter ?? "all"} onFilter={setChatFilter} open={chat} onOpen={setChat} onLocked={lock} />}
+        {tab === "overview" && <OverviewTab stores={stores} store={chosen} budget={data.budget} onWaiting={() => { setChatFilter("waiting"); setTab("chats"); }} onOrders={openOrders} onLocked={lock} />}
+        {tab === "orders" && <OrdersTab stores={stores} store={chosen} filter={orderFilter} onFilter={setOrderFilter} onChat={openChat} onLocked={lock} />}
+        {tab === "chats" && <ChatsTab stores={stores} store={chosen} filter={chatFilter ?? "all"} onFilter={setChatFilter} open={chat} onOpen={setChat} onLocked={lock} />}
       </div>
     </>
   );

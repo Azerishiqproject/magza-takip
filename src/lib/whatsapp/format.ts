@@ -1,7 +1,7 @@
 import { clock as clockIn, day as dayIn, dayAndClock as dayAndClockIn, shortDay, type Label, type Tone } from "../brand-publisher/format";
 import type { Message } from "./messages";
 import { t } from "./text";
-import type { Chat, ChatMessage, Order, OrderStatus, StoreStatus } from "./types";
+import type { Chat, ChatMessage, Order, OrderCounts, OrderFilterStatus, OrderStatus, StoreStatus } from "./types";
 
 export type { Label, Tone };
 
@@ -13,10 +13,14 @@ const ORDER: Record<OrderStatus, readonly [Message, Tone]> = {
   "not-sent": ["Gönderilmedi", "neutral"],
   queued: ["Sırada", "neutral"],
   shipped: ["Kargoda", "ok"],
+  delivered: ["Teslim edildi", "ok"],
+  returned: ["İade edildi", "bad"],
   cancelled: ["İptal", "neutral"],
 };
 /** In the order the filter shows them: what needs the owner first. */
 export const ORDER_STATUSES = Object.keys(ORDER) as OrderStatus[];
+/** The filter for the orders that need a phone call. The bot counts it beside the statuses; it is not one of them. */
+export const TO_CALL = "to-call";
 
 /** A newer bot may know a status this page does not: it is shown as it comes instead of breaking the list. */
 export function orderLabel(status: string): Label {
@@ -24,9 +28,28 @@ export function orderLabel(status: string): Label {
   return known ? { text: t(known[0]), tone: known[1] } : { text: status || "?", tone: "neutral" };
 }
 
-/** How many orders the filter holds over all statuses, also those this page has no name for. */
-export const countAll = (counts: Record<string, number> | undefined): number =>
-  Object.values(counts ?? {}).reduce((sum, count) => sum + (Number.isFinite(count) ? count : 0), 0);
+/** A number the bot may have left out or sent as something else: then it counts as none. */
+const whole = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
+
+/**
+ * How many orders the filter holds over all statuses, also those this page has no name for. The
+ * orders to call are left out: each of them is already counted under its own status.
+ */
+export const countAll = (counts: Record<string, number | undefined> | undefined): number =>
+  Object.entries(counts ?? {}).reduce((sum, [status, count]) => sum + (status !== TO_CALL && typeof count === "number" && Number.isFinite(count) ? count : 0), 0);
+
+/** The count of one filter chip. An older bot does not count the newer ones: those are 0. */
+export const countOf = (counts: OrderCounts | undefined, status: OrderFilterStatus): number => (counts && Object.hasOwn(counts, status) ? whole(counts[status]) : 0);
+
+/**
+ * What the customer's earlier orders say about this one: how many there were, and how many of them
+ * the customer did not take at the door. An older bot sends no history, and an order without a
+ * phone number has none.
+ */
+export function historyOf(order: Partial<Pick<Order, "history">>): { earlier: number; returned: number } {
+  const history = order.history;
+  return history && typeof history === "object" ? { earlier: whole(history.orders), returned: whole(history.returned) } : { earlier: 0, returned: 0 };
+}
 
 /** Only a real https address may become a link. Anything else the bot sends stays text. */
 export function safeUrl(value: unknown): string | null {
@@ -87,6 +110,23 @@ const DAY = 24 * 60 * 60_000;
 
 export const clock = (iso: string, timeZone = here()) => (valid(iso) ? clockIn(iso, timeZone) : "");
 export const dayAndClock = (iso: string, timeZone = here()) => (valid(iso) ? dayAndClockIn(iso, timeZone) : "");
+
+/** A moment as a spreadsheet reads it, the same in every language: "2026-12-15 14:05". */
+export function stamp(iso: string | null | undefined, timeZone = here()): string {
+  if (!valid(iso)) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(Date.parse(iso));
+  const of = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${of("year")}-${of("month")}-${of("day")} ${of("hour")}:${of("minute")}`;
+}
+
+const STAGE: Partial<Record<string, Message>> = { shipped: "Kargoya verildi: {0}", delivered: "Teslim edildi: {0}", returned: "İade edildi: {0}" };
+
+/** When the order reached the stage it is in, as a line under its status. */
+export function stageLine(order: Partial<Pick<Order, "status" | "stageAt">>, timeZone = here()): string {
+  const text = typeof order.status === "string" && Object.hasOwn(STAGE, order.status) ? STAGE[order.status] : undefined;
+  const at = dayAndClock(order.stageAt ?? "", timeZone);
+  return text && at ? t(text, [at]) : "";
+}
 
 /** How long ago, short enough for a list: "şimdi", "5 dk", "3 sa", "dün", then the date. */
 export function since(iso: string | null, now = Date.now(), timeZone = here()): string {

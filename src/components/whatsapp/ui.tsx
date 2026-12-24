@@ -1,10 +1,11 @@
 "use client";
 
-import { ExternalLink, LoaderCircle, Search, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Check, ChevronDown, ExternalLink, LoaderCircle, Search, Store, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as KeyPress, type ReactNode } from "react";
 import { toast } from "sonner";
 import { asError, isHalfDone, pollDelay, read, type BotError, type Outcome } from "@/lib/whatsapp/client";
 import type { Message } from "@/lib/whatsapp/messages";
+import { searchStores, storeFilterShape } from "@/lib/whatsapp/stores";
 import { t } from "@/lib/whatsapp/text";
 import type { StoreStatus } from "@/lib/whatsapp/types";
 import { Loading } from "../brand-publisher/ui";
@@ -146,15 +147,188 @@ export function IconButton({ label, look = "soft", busy = false, children, disab
   );
 }
 
-/** With one store there is nothing to choose between. */
-export function StoreSelect({ stores, value, onChange, className = "" }: { stores: StoreStatus[]; value: string; onChange: (store: string) => void; className?: string }) {
-  if (stores.length < 2) return null;
+/** One choice of a row of filters: pressed when it is the one that applies. */
+export const chip = (chosen: boolean, quiet = "border-line bg-surface text-muted hover:border-line-strong hover:text-ink") =>
+  `inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition ${chosen ? "border-accent bg-accent-soft text-accent" : quiet}`;
+
+/** How many customers wait for a person, as a small mark beside a name. Nothing when nobody waits. */
+export function Waiting({ count }: { count: number | undefined }) {
+  if (typeof count !== "number" || !(count > 0)) return null;
   return (
-    <select aria-label={t("Mağaza")} value={value} onChange={(event) => onChange(event.target.value)} className={`${FIELD} ${className}`}>
-      <option value="">{t("Tüm mağazalar")}</option>
-      {stores.map((store) => <option key={store.key} value={store.key}>{store.name}</option>)}
-    </select>
+    <span className="shrink-0 rounded-full bg-warning-soft px-1.5 py-0.5 text-[12px] leading-none font-bold tabular-nums text-warning">
+      <span aria-hidden>{count}</span><span className="sr-only">{t("{0} müşteri yanıt bekliyor", [count])}</span>
+    </span>
   );
+}
+
+type StoreChoice = { stores: StoreStatus[]; value: string; onChange: (store: string) => void };
+/** The customers who wait in any of the stores, for the choice that shows them all. */
+const waitingIn = (stores: StoreStatus[]) => stores.reduce((sum, store) => sum + (typeof store.waiting === "number" && store.waiting > 0 ? store.waiting : 0), 0);
+
+/**
+ * The one store choice of the section, above its tabs: what is chosen here is what the overview,
+ * the orders and the chats show. A few stores stand side by side; many become a list to search in.
+ * With one store there is nothing to choose between.
+ */
+export function StoreFilter(props: StoreChoice) {
+  const shape = storeFilterShape(props.stores.length);
+  if (shape === "none") return null;
+  return shape === "chips" ? <StoreChips {...props} /> : <StorePicker {...props} />;
+}
+
+/** On a narrow screen the row scrolls sideways by itself, so the page never does. */
+function StoreChips({ stores, value, onChange }: StoreChoice) {
+  return (
+    <div role="group" aria-label={t("Mağaza")} className="-mx-1.5 mb-2 flex gap-1.5 overflow-x-auto px-1.5 py-1.5">
+      <button type="button" aria-pressed={!value} onClick={() => onChange("")} className={chip(!value)}>{t("Tüm mağazalar")}<Waiting count={waitingIn(stores)} /></button>
+      {stores.map((store) => (
+        <button key={store.key} type="button" aria-pressed={value === store.key} onClick={() => onChange(store.key)} className={chip(value === store.key)}>
+          <span className="max-w-48 truncate">{store.name}</span>
+          <Waiting count={store.waiting} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A button that says the current choice and opens a list with a search box. The arrows move through
+ * the list, Enter chooses, Escape closes, and the keyboard returns to the button.
+ */
+function StorePicker({ stores, value, onChange }: StoreChoice) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [active, setActive] = useState(0);
+  const frame = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const current = stores.find((store) => store.key === value);
+  const options = searchStores([{ key: "", name: t("Tüm mağazalar"), waiting: waitingIn(stores) }, ...stores], typed);
+  const at = Math.min(active, options.length - 1);
+
+  const close = useCallback((refocus: boolean) => {
+    setOpen(false);
+    setTyped("");
+    if (refocus) button.current?.focus();
+  }, []);
+  const choose = (store: string) => {
+    onChange(store);
+    close(true);
+  };
+  // A click or the keyboard going anywhere else closes the list.
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: Event) => { if (!frame.current?.contains(event.target as Node)) close(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("focusin", away);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("focusin", away);
+    };
+  }, [open, close]);
+  useEffect(() => {
+    if (open) document.getElementById(`${id}-${at}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, id, at]);
+
+  const onKey = (event: KeyPress<HTMLInputElement>) => {
+    const last = options.length - 1;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      // Past either end the list starts over. Home and End stay with the text being typed.
+      setActive(Math.max(event.key === "ArrowDown" ? (at >= last ? 0 : at + 1) : at <= 0 ? last : at - 1, 0));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (options[at]) choose(options[at].key);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      close(true);
+    } else if (event.key === "Tab") close(true); // From the button the keyboard goes on to where Tab leads.
+  };
+
+  return (
+    <div ref={frame} className="relative mb-3 w-full sm:w-80">
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? `${id}-list` : undefined}
+        onClick={() => {
+          if (open) return close(false);
+          setActive(Math.max(0, stores.findIndex((store) => store.key === value) + 1));
+          setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+          event.preventDefault();
+          event.currentTarget.click();
+        }}
+        className={`${FIELD} flex items-center justify-between gap-2 text-left`}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <Store size={14} className="shrink-0 text-muted" aria-hidden />
+          <span className="sr-only">{t("Mağaza")}: </span>
+          <span className="truncate font-medium">{current?.name ?? t("Tüm mağazalar")}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2"><Waiting count={current ? current.waiting : waitingIn(stores)} /><ChevronDown size={14} className="text-muted" aria-hidden /></span>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-10 mt-1 w-full rounded-lg border border-line-strong bg-surface p-1.5 shadow-[0_12px_40px_rgba(0,0,0,.22)]">
+          <div className="relative">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+            <input
+              autoFocus
+              role="combobox"
+              aria-expanded
+              aria-controls={`${id}-list`}
+              aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined}
+              aria-autocomplete="list"
+              aria-label={t("Mağaza ara")}
+              placeholder={t("Mağaza ara")}
+              value={typed}
+              maxLength={100}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => { setTyped(event.target.value); setActive(0); }}
+              onKeyDown={onKey}
+              className={`${FIELD} pl-9`}
+            />
+          </div>
+          <ul id={`${id}-list`} role="listbox" aria-label={t("Mağaza")} className="mt-1.5 max-h-64 overflow-y-auto">
+            {options.map((option, index) => (
+              <li
+                key={option.key}
+                id={`${id}-${index}`}
+                role="option"
+                aria-selected={option.key === value}
+                // The search box keeps the keyboard while the mouse chooses.
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(option.key)}
+                className={`flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-[12px] ${index === at ? "bg-accent-soft text-accent" : "text-ink"}`}
+              >
+                <span className="min-w-0 break-words font-medium">{option.name}</span>
+                <span className="flex shrink-0 items-center gap-2"><Waiting count={option.waiting} />{option.key === value && <Check size={14} aria-hidden />}</span>
+              </li>
+            ))}
+          </ul>
+          {options.length === 0 && <p role="status" className="px-2.5 py-3 text-[12px] text-muted">{t("Mağaza bulunamadı")}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Hands a text to the browser as a file to keep. The file is made on the page and goes nowhere else. */
+export function saveFile(name: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** Asks only when the typing stops, so every letter is not a question to the bot. */

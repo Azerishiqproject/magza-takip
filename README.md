@@ -34,7 +34,7 @@ Shopify mağazaları için çoklu mağaza, gelir/gider, kategori ve kârlılık 
 - Aynı ad ve türdeki mağaza kategorilerini birleştirme; farklı para birimlerini ayrı raporlama
 - Ayrı Raporlar / Mağazalarım görünümleri; mağaza arama ve tek Yönet ekranından düzenleme, duraklatma, klasör değiştirme ve silme
 - Soldaki menüden **Brand Publisher**: markaların video kuyruğu, açıklama metinleri, takvimi, hesapları ve yayın geçmişi
-- Soldaki menüden **WhatsApp Siparişleri**: sipariş botunu mağaza bazında açıp kapatma, siparişleri onaylama, müşteri sohbetlerini yanıtlama
+- Soldaki menüden **WhatsApp Siparişleri**: sipariş botunu mağaza bazında açıp kapatma, siparişleri onaylama, kargoya verme ve teslim/iade olarak işaretleme, müşteri sohbetlerini yanıtlama
 - Responsive masaüstü/mobil arayüz
 - Firebase Firestore gerçek zamanlı veri katmanı
 - Firebase erişilemezse otomatik demo veri modu
@@ -99,10 +99,11 @@ NEXT_PUBLIC_DEMO_MODE=true
 
 ## WhatsApp Siparişleri
 
-Soldaki **Sosyal medya → WhatsApp Siparişleri** bölümü, ayrı çalışan WhatsApp sipariş botunu Mithra'nın kendi sayfalarında gösterir. Bot, Shopify'a gelen her siparişte müşteriye WhatsApp'tan yazar, müşteri konum gönderince siparişi onaylar ve soruları yanıtlar. Müşteri, sipariş ve sohbet verileri botta kalır; Mithra hiçbirinin kopyasını tutmaz ve Firestore'a yazmaz. Bölüm bir hata verirse hata kendi içinde kalır.
+Soldaki **Sosyal medya → WhatsApp Siparişleri** bölümü, ayrı çalışan WhatsApp sipariş botunu Mithra'nın kendi sayfalarında gösterir. Bot, Shopify'a gelen her siparişte müşteriye WhatsApp'tan yazar, müşteri konum gönderince siparişi onaylar ve soruları yanıtlar. Müşteri, sipariş ve sohbet verileri botta kalır; Mithra hiçbirinin kopyasını tutmaz (tarayıcıda yalnızca seçilen mağazanın anahtarı hatırlanır) ve Firestore'a yazmaz. Bölüm bir hata verirse hata kendi içinde kalır.
 
-- **Genel bakış:** bugünün sayıları, teknik sorunlar ve mağaza kartları. Bot mağaza bazında veya tüm mağazalarda açılır, kapatılır, bugünlük kapatılır ya da belirli saatlerde çalıştırılır.
-- **Siparişler:** mağaza, durum ve arama filtreleri; konum beklemeden elle onaylama, ulaşmayan sipariş mesajını yeniden gönderme, konumu ve Shopify siparişini açma.
+- **Mağaza seçimi:** sekmelerin üstündeki tek seçim üç sekmeyi birden süzer. Beş mağazaya kadar yan yana düğmeler, daha fazlasında aranabilir liste görünür; tek mağazada hiç görünmez. Seçilen mağazanın anahtarı tarayıcıda hatırlanır; bot o mağazayı artık bildirmiyorsa tüm mağazalar gösterilir.
+- **Genel bakış:** bugünün sayıları, sipariş durumu (konum bekleyen, kargoya hazır, kargoda, aranacaklar; her sayı o siparişleri açar), teknik sorunlar ve mağaza kartları. Bot mağaza bazında veya tüm mağazalarda açılır, kapatılır, bugünlük kapatılır ya da belirli saatlerde çalıştırılır.
+- **Siparişler:** durum ve arama filtreleri, ayrıca aranması gereken siparişler için **Aranacaklar** filtresi. Her siparişte yalnızca botun o an izin verdiği işlemler görünür: konum beklemeden elle onaylama, sipariş mesajını yeniden gönderme, kargoya verme, teslim edildi veya iade edildi olarak işaretleme, son adımı geri alma. Botun notu, "Aranmalı" işareti ve müşterinin önceki siparişleri (tekrar müşteri, teslim alınmayan sipariş) siparişin altında gösterilir. Birden çok sipariş seçilip toplu olarak onaylanabilir, kargoya verilebilir veya teslim edildi olarak işaretlenebilir. **Dışa aktar (CSV)** geçerli mağaza, durum ve aramadaki tüm siparişleri Excel'in açtığı bir dosyaya yazar (`src/lib/whatsapp/csv.ts`); dosya tarayıcıda üretilir ve hücreler formül olarak çalışmayacak biçimde yazılır.
 - **Sohbetler:** yanıt bekleyen müşteriler, mesaj geçmişi, müşteriye yanıt yazma, sohbeti bota geri verme, müşteriye sipariş mesajı gönderimini durdurma.
 
 **Dil:** Bölüm, Mithra'da seçilen dili kullanır; metinleri `src/lib/whatsapp/messages.ts` içindedir. Botun kendi cümleleri (sorunlar, ret nedenleri) ve müşteri mesajları geldiği gibi, Azerbaycanca gösterilir.
@@ -117,7 +118,7 @@ Soldaki **Sosyal medya → WhatsApp Siparişleri** bölümü, ayrı çalışan W
 
 **Ayar:** Vercel'de ek ayar gerekmez, canlı botun adresi kullanılır. Başka her yerde `WHATSAPP_BOT_URL` verilmelidir; verilmezse bölüm bağlı olmadığını söyler. Böylece yerel denemeler yanlışlıkla gerçek müşterilere yazmaz. Botun sunucusu kullanılmadığında uyur; ilk yanıt bir dakika kadar sürebilir ve sayfa bunu söyler.
 
-**Yerelde denemek için** bot gerekmez. `.env.local` içine aşağıdakileri yazın: sunucu, bellekte duran örnek mağaza, sipariş ve sohbetlerle yanıt verir; herhangi bir parola kabul edilir ve hiçbir yere mesaj gitmez. `WHATSAPP_DEMO` Vercel'de yok sayılır.
+**Yerelde denemek için** bot gerekmez. `.env.local` içine aşağıdakileri yazın: sunucu, bellekte duran üç örnek mağaza, her aşamadan sipariş ve sohbetlerle yanıt verir; herhangi bir parola kabul edilir ve hiçbir yere mesaj gitmez. `WHATSAPP_DEMO` Vercel'de yok sayılır.
 
 ```
 WHATSAPP_DEMO=true

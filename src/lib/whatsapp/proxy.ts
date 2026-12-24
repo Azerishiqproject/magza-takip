@@ -10,10 +10,12 @@ export const API_PATH = "/api/whatsapp";
 const PRODUCTION_URL = "https://shopify-wp-helper.onrender.com";
 
 const STORE = "[a-z][a-z0-9_]*";
-const READABLE = new RegExp(`^(overview|orders|chats|chats/${STORE}/\\d+)$`);
-const CALLABLE = new RegExp(`^(power|orders/${STORE}/\\d+/(confirm|resend)|chats/${STORE}/\\d+/(reply|release|opt-out))$`);
+const READABLE = new RegExp(`^(overview|orders|orders/export|chats|chats/${STORE}/\\d+)$`);
+const CALLABLE = new RegExp(`^(power|orders/bulk|orders/${STORE}/\\d+/(confirm|resend|ship|deliver|return|undo)|chats/${STORE}/\\d+/(reply|release|opt-out))$`);
 
-const STATUSES = ["awaiting", "confirmed", "cancel-requested", "queued", "undelivered", "not-sent", "cancelled", "shipped"];
+/** "to-call" is the bot's name for the orders that need a phone call. */
+const STATUSES = ["awaiting", "confirmed", "cancel-requested", "queued", "undelivered", "not-sent", "cancelled", "shipped", "delivered", "returned", "to-call"];
+const isStatus = (value: string) => STATUSES.includes(value);
 const isStore = (value: string) => new RegExp(`^${STORE}$`).test(value);
 const isSearch = (value: string) => value.length <= 100;
 const isTime = (value: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(value) && !Number.isNaN(Date.parse(value));
@@ -21,7 +23,9 @@ const isLimit = (value: string) => /^[1-9]\d{0,2}$/.test(value) && Number(value)
 
 /** What each list may be asked with. A read of anything else takes no question at all. */
 const QUESTIONS: Record<string, Record<string, (value: string) => boolean>> = {
-  orders: { store: isStore, status: (value) => STATUSES.includes(value), q: isSearch, before: isTime, limit: isLimit },
+  orders: { store: isStore, status: isStatus, q: isSearch, before: isTime, limit: isLimit },
+  // An export is the whole filter at once: it has no pages to ask for.
+  "orders/export": { store: isStore, status: isStatus, q: isSearch },
   chats: { store: isStore, filter: (value) => value === "waiting" || value === "all", q: isSearch },
 };
 

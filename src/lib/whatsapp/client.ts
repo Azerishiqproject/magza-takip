@@ -1,7 +1,8 @@
+import { chunks, orderKey } from "./actions";
 import type { Message } from "./messages";
 import { API_PATH } from "./proxy";
 import { t } from "./text";
-import type { Order, OrderList } from "./types";
+import type { BulkAction, BulkAnswer, BulkResult, Order, OrderList, OrderRef } from "./types";
 
 /**
  * Every code of the bridge or the bot that has a fixed meaning here. A refusal of the bot (a chat
@@ -72,8 +73,6 @@ export function ask(path: string, question: Record<string, string | number>): st
   return text ? `${path}?${text}` : path;
 }
 
-const orderKey = (order: Pick<Order, "store" | "id">) => `${order.store}/${order.id}`;
-
 /** A next page under the orders already shown. An order that is in both is kept where it was first seen. */
 export function mergeOrders(shown: Order[], page: Order[]): Order[] {
   const seen = new Set(shown.map(orderKey));
@@ -99,6 +98,27 @@ export async function readOrders(path: string, pages: number, get: typeof read =
     orders = merged;
   }
   return { orders, more, counts: first.counts, pages };
+}
+
+/**
+ * One change for many orders. The bot takes a hundred at a time, so a longer list goes in pieces,
+ * one after another. A piece that fails after others went through does not hide what they did: its
+ * orders are reported as refused with the reason. When nothing went through, the failure is thrown
+ * like that of any other change.
+ */
+export async function sendBulk(action: BulkAction, orders: readonly OrderRef[], post: typeof send = send): Promise<BulkResult[]> {
+  const results: BulkResult[] = [];
+  for (const part of chunks(orders)) {
+    try {
+      const answer = await post<BulkAnswer>("orders/bulk", { action, orders: part });
+      results.push(...(Array.isArray(answer?.results) ? answer.results : []));
+    } catch (reason) {
+      if (!results.length) throw reason;
+      const failure = asError(reason);
+      results.push(...part.map((order) => ({ store: order.store, id: order.id, ok: false, code: failure.code, error: failure.message })));
+    }
+  }
+  return results;
 }
 
 const LONGEST_PAUSE = 5 * 60_000;

@@ -25,6 +25,9 @@ const { applyLanguage } = load("../i18n.ts");
 const client = load("client.ts");
 const drafts = load("drafts.ts");
 const format = load("format.ts");
+const actions = load("actions.ts");
+const csv = load("csv.ts");
+const stores = load("stores.ts");
 
 const ENV = { WHATSAPP_BOT_URL: "https://bot.test" };
 const TOKEN = "1799999999999.abc_DEF-1";
@@ -105,7 +108,7 @@ test("with the example bot on, nothing leaves the machine even when an address i
   const calls = bot({});
   const response = await call("GET", "overview", { env: { WHATSAPP_DEMO: "true", WHATSAPP_BOT_URL: "https://bot.test" } });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).stores.length, 2);
+  assert.equal((await response.json()).stores.length, 3);
   assert.equal(calls.length, 0);
 });
 
@@ -236,7 +239,7 @@ test("the session address answers nothing to a read", async () => {
 for (const cookie of ["", "mithra_wa=", "mithra_wa=abc", "mithra_wa=1.a b", `mithra_wa="${TOKEN}"`, `mithra_bp=${TOKEN}`, `xmithra_wa=${TOKEN}`, `MITHRA_WA=${TOKEN}`, "other=1"]) {
   test(`nothing is asked of the bot without a token of the right shape: ${JSON.stringify(cookie)}`, async () => {
     const calls = bot({});
-    for (const [method, path] of [["GET", "overview"], ["GET", "orders"], ["GET", "chats/sibotes/1"], ["POST", "power"], ["POST", "chats/sibotes/1/reply"]]) {
+    for (const [method, path] of [["GET", "overview"], ["GET", "orders"], ["GET", "orders/export"], ["GET", "chats/sibotes/1"], ["POST", "power"], ["POST", "orders/bulk"], ["POST", "orders/sibotes/1/ship"], ["POST", "chats/sibotes/1/reply"]]) {
       const response = await call(method, path, { cookie });
       assert.deepEqual([response.status, await codeOf(response)], [401, "unauthorized"], `${method} ${path}`);
     }
@@ -264,7 +267,7 @@ test("a token the bot no longer takes is forgotten, so the page asks for the pas
 // What may be read and called
 // ---------------------------------------------------------------------------------------------
 
-for (const path of ["overview", "orders", "chats", "chats/sibotes/101", "chats/belvia_med2/7", "chats/s/0"]) {
+for (const path of ["overview", "orders", "orders/export", "chats", "chats/sibotes/101", "chats/belvia_med2/7", "chats/s/0"]) {
   test(`reads ${path} from the bot`, async () => {
     const calls = bot({ json: { seen: path } });
     const response = await call("GET", path);
@@ -277,7 +280,10 @@ for (const path of ["overview", "orders", "chats", "chats/sibotes/101", "chats/b
   });
 }
 
-for (const path of ["power", "orders/sibotes/5001048/confirm", "orders/sibotes/5001048/resend", "chats/sibotes/101/reply", "chats/sibotes/101/release", "chats/belvia_med2/7/opt-out"]) {
+for (const path of [
+  "power", "orders/sibotes/5001048/confirm", "orders/sibotes/5001048/resend", "orders/sibotes/5001046/ship", "orders/sibotes/5001042/deliver", "orders/belvia_med2/7/return",
+  "orders/s/0/undo", "orders/bulk", "chats/sibotes/101/reply", "chats/sibotes/101/release", "chats/belvia_med2/7/opt-out",
+]) {
   test(`passes the change ${path} on to the bot`, async () => {
     const calls = bot({ json: { ok: true } });
     const response = await call("POST", path, { body: { sent: path } });
@@ -297,6 +303,9 @@ const UNREADABLE = [
   "chats/Sibotes/1", "chats/SIBOTES/1", "chats/1store/1", "chats/si-botes/1", "chats/si.botes/1", "chats/_sibotes/1", "chats/sibotes%2F1",
   "chats/sibotes/1%2Freply", "chats%2Fsibotes%2F1", "chats/sibotes/%31", "chats/sibotes/1/../../overview", "../whatsapp-admin/overview",
   "%2e%2e/overview", "chats/sibotes/1/..%2F..%2Foverview", "chats/sibotes/1%00", "chats/sibotes/1%0a", "chats/sibotes/1;x=1",
+  // The export is one address and nothing under or beside it; what changes orders is never read.
+  "orders/export/", "orders/export/sibotes", "orders/export/1", "orders/Export", "orders/EXPORT", "orders/exports", "orders/export.csv", "orders/export%2F", "orders%2Fexport",
+  "orders/export/../overview", "export", "orders/bulk", "orders/sibotes/1/ship", "orders/sibotes/1/deliver", "orders/sibotes/1/return", "orders/sibotes/1/undo", "orders/to-call",
 ];
 for (const path of UNREADABLE) {
   test(`reads nothing from the address ${JSON.stringify(path)}`, async () => {
@@ -313,6 +322,14 @@ const UNCALLABLE = [
   "orders/sibotes/1/CONFIRM", "orders/sibotes/1%2Fconfirm", "chats/sibotes/1", "chats/sibotes/1/delete", "chats/sibotes/1/reply/x",
   "chats/Sibotes/1/reply", "chats/sibotes/x/reply", "chats/sibotes/1/optout", "chats/sibotes/1/opt_out", "chats/sibotes/1%2Freply",
   "chats/sibotes/1/reply%2F..%2Frelease", "chats/sibotes/1/../../../../power", "chats/sibotes/1/reply/../delete", "session/x", "sessions",
+  // The stages of an order have four names and no others; the bulk change is one address; the export is only read.
+  "orders/sibotes/1/shipped", "orders/sibotes/1/delivered", "orders/sibotes/1/returned", "orders/sibotes/1/redo", "orders/sibotes/1/unship", "orders/sibotes/1/refund", "orders/sibotes/1/delete",
+  "orders/sibotes/1/Ship", "orders/sibotes/1/SHIP", "orders/sibotes/1/Deliver", "orders/sibotes/1/RETURN", "orders/sibotes/1/Undo", "orders/sibotes/1/ship/", "orders/sibotes/1/ship/x",
+  "orders/sibotes/1/undo/undo", "orders/sibotes/1/ship/deliver", "orders/Sibotes/1/ship", "orders/SIBOTES/1/deliver", "orders/si-botes/1/return", "orders/1store/1/undo", "orders//1/ship",
+  "orders/sibotes/x/return", "orders/sibotes/1.5/ship", "orders/sibotes/-1/ship", "orders/sibotes//ship", "orders/sibotes/1%2Fundo", "orders/sibotes/1/ship%2F..%2Fconfirm",
+  "orders/sibotes/1/ship%00", "orders/sibotes/1/ship;x=1", "orders/sibotes/ship", "orders/ship", "orders/1/ship", "orders/export", "orders/export/sibotes/1/ship",
+  "orders/bulk/", "orders/bulk/x", "orders/bulk/confirm", "orders/bulk/sibotes/1", "orders/Bulk", "orders/BULK", "orders/bulks", "orders/bulk.json", "orders/sibotes/bulk",
+  "orders/sibotes/1/bulk", "orders%2Fbulk", "orders/bulk%2F", "orders//bulk", "bulk", "orders/bulk/../power",
 ];
 for (const path of UNCALLABLE) {
   test(`changes nothing at the address ${JSON.stringify(path)}`, async () => {
@@ -326,7 +343,7 @@ for (const path of UNCALLABLE) {
 for (const method of ["DELETE", "PUT", "PATCH"]) {
   test(`${method} changes nothing, also at an address that takes changes`, async () => {
     const calls = bot({});
-    for (const path of ["power", "chats/sibotes/1/reply", "orders/sibotes/1/confirm", "overview", "chats/sibotes/1"]) {
+    for (const path of ["power", "chats/sibotes/1/reply", "orders/sibotes/1/confirm", "orders/sibotes/1/ship", "orders/sibotes/1/undo", "orders/bulk", "orders/export", "overview", "chats/sibotes/1"]) {
       assert.equal((await call(method, path)).status, 404, path);
     }
     if (method !== "DELETE") assert.equal((await call(method, "session")).status, 404);
@@ -342,7 +359,14 @@ const asked = (query) => botQuery(query.split("?")[0], new URLSearchParams(query
 const ALLOWED_QUESTIONS = [
   ["orders?store=sibotes", "store=sibotes"],
   ["orders?store=belvia_med2", "store=belvia_med2"],
-  ...["awaiting", "confirmed", "cancel-requested", "queued", "undelivered", "not-sent", "cancelled", "shipped"].map((status) => [`orders?status=${status}`, `status=${status}`]),
+  ...["awaiting", "confirmed", "cancel-requested", "queued", "undelivered", "not-sent", "cancelled", "shipped", "delivered", "returned", "to-call"].flatMap((status) => [[`orders?status=${status}`, `status=${status}`], [`orders/export?status=${status}`, `status=${status}`]]),
+  ["orders/export", ""],
+  ["orders/export?store=sibotes", "store=sibotes"],
+  ["orders/export?q=R%C9%99%C5%9Fad+b%C9%99y", "q=R%C9%99%C5%9Fad+b%C9%99y"],
+  [`orders/export?q=${"a".repeat(100)}`, `q=${"a".repeat(100)}`],
+  ["orders/export?store=belvia_med2&status=to-call&q=%231048", "store=belvia_med2&status=to-call&q=%231048"],
+  ["orders/export?store=&status=&q=", ""],
+  ["orders?store=sibotes&status=to-call&limit=50", "store=sibotes&status=to-call&limit=50"],
   ["orders?q=Aysel", "q=Aysel"],
   ["orders?q=%231048", "q=%231048"],
   ["orders?q=R%C9%99%C5%9Fad+b%C9%99y", "q=R%C9%99%C5%9Fad+b%C9%99y"],
@@ -385,6 +409,16 @@ const REFUSED_QUESTIONS = [
   "chats?status=awaiting", "chats?limit=5", "chats?before=2026-12-15T10:00:00Z", "chats?filter=mine", "chats?filter=WAITING", "chats?filter=waiting&filter=all",
   `chats?q=${"a".repeat(101)}`, "chats?store=Sibotes", "chats?x=", "overview?store=sibotes", "overview?x=1", "overview?q=", "chats/sibotes/1?q=x",
   "chats/sibotes/1?limit=5", "chats/sibotes/1?before=2026-12-15T10:00:00Z",
+  // The newer statuses are spelled one way, and the orders to call are a question about orders only.
+  "orders?status=to_call", "orders?status=tocall", "orders?status=TO-CALL", "orders?status=To-Call", "orders?status=to-call%20", "orders?status=call", "orders?status=stale",
+  "orders?status=Delivered", "orders?status=DELIVERED", "orders?status=deliver", "orders?status=return", "orders?status=delivered,returned", "orders?status=delivered&status=returned",
+  "chats?status=to-call", "chats?filter=to-call", "overview?status=to-call", "chats/sibotes/1?status=to-call",
+  // An export is the whole filter at once: it cannot be paged, and it takes nothing the list does not take.
+  "orders/export?before=2026-12-15T10:00:00Z", "orders/export?before=2026-12-15T10:00:00.000Z", "orders/export?before=", "orders/export?limit=50", "orders/export?limit=1",
+  "orders/export?limit=", "orders/export?limit=2000", "orders/export?store=sibotes&limit=100", "orders/export?status=awaiting&before=2026-12-15T10:00:00Z",
+  "orders/export?status=done", "orders/export?status=To-Call", "orders/export?status=awaiting,confirmed", "orders/export?status=to-call&status=awaiting", "orders/export?store=Sibotes",
+  "orders/export?store=si-botes", "orders/export?store=a&store=b", `orders/export?q=${"a".repeat(101)}`, "orders/export?q=a&q=b", "orders/export?filter=waiting",
+  "orders/export?format=csv", "orders/export?format=xlsx", "orders/export?all=1", "orders/export?page=2", "orders/export?offset=2000", "orders/export?token=x", "orders/export?__proto__=1",
 ];
 for (const question of REFUSED_QUESTIONS) {
   test(`a read may not ask ${question.length > 70 ? `${question.slice(0, 67)}...` : question}`, async () => {
@@ -400,6 +434,10 @@ test("a question on a change is not passed on", async () => {
   const calls = bot({});
   assert.equal((await call("POST", "power?store=sibotes&x=1", { body: { action: "off" } })).status, 200);
   assert.equal(calls[0].url, "https://bot.test/api/v1/power");
+  assert.equal((await call("POST", "orders/bulk?action=confirm&limit=1000", { body: { action: "ship", orders: [] } })).status, 200);
+  assert.equal(calls[1].url, "https://bot.test/api/v1/orders/bulk");
+  assert.equal((await call("POST", "orders/sibotes/1/undo?force=1", { body: {} })).status, 200);
+  assert.equal(calls[2].url, "https://bot.test/api/v1/orders/sibotes/1/undo");
 });
 
 test("the paths the page builds are paths the bridge lets through", () => {
@@ -408,6 +446,11 @@ test("the paths the page builds are paths the bridge lets through", () => {
     client.ask("orders", { store: "sibotes", status: "cancel-requested", q: "Rəşad bəy #1047", limit: 50 }),
     client.ask("chats", { store: "", filter: "waiting", q: "" }),
     client.ask("chats", { store: "belviamed", filter: "all", q: "+994 50" }),
+    client.ask("orders", { store: "numune", status: "to-call", q: "", limit: 50 }),
+    client.ask("orders", { store: "", status: "delivered", q: "", limit: 50 }),
+    client.ask("orders/export", { store: "", status: "", q: "" }),
+    client.ask("orders/export", { store: "sibotes", status: "to-call", q: "Rəşad bəy #1047" }),
+    client.ask("orders/export", { store: "belviamed", status: "returned", q: "" }),
   ];
   for (const path of paths) assert.notEqual(asked(path), null, path);
   assert.equal(asked(`${paths[1]}&before=${encodeURIComponent("2026-12-15T10:00:00.000Z")}`), "store=sibotes&status=cancel-requested&q=R%C9%99%C5%9Fad+b%C9%99y+%231047&limit=50&before=2026-12-15T10%3A00%3A00.000Z");
@@ -426,7 +469,7 @@ const ATTACKS = [
 for (const headers of ATTACKS) {
   test(`another site or a plain form cannot change anything: ${JSON.stringify(headers)}`, async () => {
     const calls = bot({ json: { token: TOKEN } });
-    for (const [method, path] of [["POST", "power"], ["POST", "chats/sibotes/1/reply"], ["POST", "orders/sibotes/1/confirm"], ["POST", "session"], ["DELETE", "session"], ["POST", "not-listed"]]) {
+    for (const [method, path] of [["POST", "power"], ["POST", "chats/sibotes/1/reply"], ["POST", "orders/sibotes/1/confirm"], ["POST", "orders/sibotes/1/ship"], ["POST", "orders/sibotes/1/return"], ["POST", "orders/bulk"], ["POST", "session"], ["DELETE", "session"], ["POST", "not-listed"]]) {
       const response = await call(method, path, { headers });
       assert.deepEqual([response.status, await codeOf(response)], [403, "forbidden"], `${method} ${path}`);
       assert.equal(response.headers.get("set-cookie"), null);
@@ -471,7 +514,7 @@ test("JSON is JSON with a charset too", async () => {
 for (const [name, raw] of [["an array", "[1]"], ["a text", "\"off\""], ["a number", "5"], ["null", "null"], ["true", "true"], ["broken JSON", "{\"action\":"], ["not JSON at all", "action=off"], ["more than 64 KB", JSON.stringify({ text: "x".repeat(65_536) })]]) {
   test(`a change whose body is ${name} is refused before the bot hears of it`, async () => {
     const calls = bot({});
-    for (const path of ["power", "chats/sibotes/1/reply"]) {
+    for (const path of ["power", "chats/sibotes/1/reply", "orders/bulk", "orders/sibotes/1/ship"]) {
       const response = await call("POST", path, { raw });
       assert.deepEqual([response.status, await codeOf(response)], [400, "bad-request"]);
     }
@@ -495,7 +538,10 @@ test("a reply reaches the bot with its text and its key untouched", async () => 
   assert.deepEqual(calls[0].body, body);
 });
 
-for (const [path, body] of [["power", { store: "sibotes", action: "hours", hours: "20:00-09:00" }], ["power", { action: "off" }], ["chats/sibotes/101/opt-out", { on: false }], ["orders/sibotes/5001048/confirm", {}]]) {
+for (const [path, body] of [
+  ["power", { store: "sibotes", action: "hours", hours: "20:00-09:00" }], ["power", { action: "off" }], ["chats/sibotes/101/opt-out", { on: false }], ["orders/sibotes/5001048/confirm", {}],
+  ["orders/sibotes/5001046/ship", {}], ["orders/bulk", { action: "ship", orders: [{ store: "sibotes", id: "5001046" }, { store: "belviamed", id: "5002016" }] }], ["orders/bulk", { action: "return", orders: [] }],
+]) {
   test(`the settings of ${path} ${JSON.stringify(body)} are passed on as they are`, async () => {
     const calls = bot({ json: { ok: true } });
     await call("POST", path, { body });
@@ -653,16 +699,18 @@ test("the example bot still wants a sign-in and listed addresses", async () => {
   assert.equal((await call("GET", "orders?page=2", { cookie, env: DEMO, run })).status, 400);
 });
 
-test("the example overview has two stores: one live and on, one in test mode, off and with a problem", async () => {
+test("the example overview has three stores: one live and on, one in test mode, off and with a problem, one with nobody waiting", async () => {
   const { json } = await (await demo()).get("overview");
   assert.equal(json.company, "Mithra");
   assert.equal(json.number, "994500000000");
   // The page says "sample data" on this mark alone, so nobody takes the made-up customers for real ones.
   assert.equal(json.demo, true);
-  assert.deepEqual(json.stores.map((store) => [store.key, store.name, store.mode, store.power.on, store.power.mode]), [["sibotes", "Sibotes", "live", true, "on"], ["belviamed", "BelviaMed", "test", false, "off"]]);
-  assert.deepEqual(json.stores.map((store) => store.connections.ai), [true, false]);
-  assert.deepEqual(json.stores.map((store) => store.problems.map((problem) => problem.key)), [[], ["ai-down"]]);
-  assert.deepEqual(json.stores.map((store) => store.waiting), [2, 2]);
+  assert.deepEqual(json.stores.map((store) => [store.key, store.name, store.mode, store.power.on, store.power.mode]), [["sibotes", "Sibotes", "live", true, "on"], ["belviamed", "BelviaMed", "test", false, "off"], ["numune", "Nümunə Butik", "live", true, "on"]]);
+  assert.deepEqual(json.stores.map((store) => store.connections.ai), [true, false, true]);
+  assert.deepEqual(json.stores.map((store) => store.problems.map((problem) => problem.key)), [[], ["ai-down"], []]);
+  assert.deepEqual(json.stores.map((store) => store.waiting), [2, 2, 0]);
+  // Enough stores to choose between, and few enough to stand side by side.
+  assert.equal(stores.storeFilterShape(json.stores.length), "chips");
   for (const store of json.stores) {
     assert.ok(store.power.text.trim());
     for (const count of Object.values(store.today)) assert.ok(Number.isInteger(count) && count >= 0);
@@ -671,10 +719,10 @@ test("the example overview has two stores: one live and on, one in test mode, of
 
 test("the example orders come newest first, with every status among them", async () => {
   const { json } = await (await demo()).get("orders");
-  assert.equal(json.orders.length, 12);
+  assert.equal(json.orders.length, 17);
   assert.equal(json.more, false);
   assert.deepEqual(json.orders.map((order) => order.at), json.orders.map((order) => order.at).sort().reverse());
-  assert.deepEqual(json.counts, { awaiting: 3, confirmed: 3, "cancel-requested": 1, queued: 1, undelivered: 1, "not-sent": 1, cancelled: 1, shipped: 1 });
+  assert.deepEqual(json.counts, { awaiting: 4, confirmed: 4, "cancel-requested": 1, queued: 1, undelivered: 1, "not-sent": 1, cancelled: 1, shipped: 2, delivered: 1, returned: 1, "to-call": 3 });
   assert.deepEqual(new Set(json.orders.map((order) => order.status)), new Set(format.ORDER_STATUSES));
 });
 
@@ -694,14 +742,23 @@ test("nobody in the example is real: made-up numbers, https links only", async (
 
 for (const [question, expected] of [
   ["store=belviamed", ["#2017", "#2016", "#2015", "#2014"]],
-  ["status=awaiting", ["#1048", "#2017", "#2014"]],
-  ["status=shipped", ["#1042"]],
+  ["store=numune", ["#3012", "#3011", "#3010", "#3009"]],
+  ["status=awaiting", ["#1048", "#2017", "#3010", "#2014"]],
+  ["status=shipped", ["#3011", "#1042"]],
+  ["status=delivered", ["#3009"]],
+  ["status=returned", ["#1040"]],
+  ["status=to-call", ["#1045", "#3010", "#2014"]],
+  ["store=sibotes&status=to-call", ["#1045"]],
+  ["store=numune&status=to-call", ["#3010"]],
+  ["status=to-call&q=fidan", ["#2014"]],
+  ["status=to-call&q=aysel", []],
+  ["q=kamran&status=returned", ["#1040"]],
   ["store=belviamed&status=confirmed", ["#2016"]],
-  ["q=aysel", ["#1048"]],
-  ["q=AYSEL", ["#1048"]],
+  ["q=aysel", ["#1048", "#3009"]],
+  ["q=AYSEL", ["#1048", "#3009"]],
   ["q=1047", ["#1047"]],
   ["q=%231046", ["#1046"]],
-  ["q=994500000007", ["#1045"]],
+  ["q=994500000007", ["#1045", "#1040"]],
   ["q=R%C9%99%C5%9Fad", ["#1047"]],
   ["q=nobody-here", []],
   ["store=sibotes&q=kamran&status=confirmed", []],
@@ -718,16 +775,19 @@ test("the counts of the example describe the whole filter, not the chosen status
   const bot = await demo();
   const all = (await bot.get("orders?store=sibotes")).json.counts;
   assert.deepEqual((await bot.get("orders?store=sibotes&status=awaiting&limit=1")).json.counts, all);
-  assert.equal(format.countAll(all), 8);
+  assert.deepEqual((await bot.get("orders?store=sibotes&status=to-call")).json.counts, all);
+  // The orders to call are counted beside the statuses, not on top of them.
+  assert.equal(all["to-call"], 1);
+  assert.equal(format.countAll(all), 9);
 });
 
 test("the example orders can be read page by page without a gap or a repeat", async () => {
   const bot = await demo();
   const first = (await bot.get("orders?limit=5")).json;
   assert.deepEqual([first.orders.length, first.more], [5, true]);
-  const pages = await client.readOrders("orders?limit=5", 3, async (path) => (await bot.get(path)).json);
-  assert.equal(pages.orders.length, 12);
-  assert.equal(new Set(pages.orders.map((order) => order.id)).size, 12);
+  const pages = await client.readOrders("orders?limit=5", 4, async (path) => (await bot.get(path)).json);
+  assert.equal(pages.orders.length, 17);
+  assert.equal(new Set(pages.orders.map((order) => order.id)).size, 17);
   assert.equal(pages.more, false);
   assert.deepEqual(names(pages.orders), names((await bot.get("orders")).json.orders));
   const two = await client.readOrders("orders?limit=5", 2, async (path) => (await bot.get(path)).json);
@@ -831,9 +891,9 @@ for (const hours of ["09:00-09:00", "9-18", "09:00", "25:00-26:00", "09:60-10:00
 test("the example switch without a store turns every store", async () => {
   const bot = await demo();
   assert.deepEqual(await bot.post("power", { action: "off" }), OK);
-  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.power.on), [false, false]);
+  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.power.on), [false, false, false]);
   assert.deepEqual(await bot.post("power", { action: "on" }), OK);
-  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.power.on), [true, true]);
+  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.power.on), [true, true, true]);
 });
 
 test("the example switch refuses an unknown action and an unknown store", async () => {
@@ -843,7 +903,7 @@ test("the example switch refuses an unknown action and an unknown store", async 
   }
   const gone = await bot.post("power", { store: "nostore", action: "off" });
   assert.deepEqual([gone.status, gone.json.code], [409, "gone"]);
-  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.power.on), [true, false]);
+  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.power.on), [true, false, true]);
 });
 
 const orderOf = async (bot, name) => (await bot.get("orders")).json.orders.find((order) => order.name === name);
@@ -855,7 +915,7 @@ test("confirming an example order by hand confirms it once", async () => {
   assert.deepEqual([order.status, order.canConfirm, order.canResend], ["confirmed", false, false]);
   assert.ok(!Number.isNaN(Date.parse(order.locatedAt)));
   const counts = (await bot.get("orders")).json.counts;
-  assert.deepEqual([counts.awaiting, counts.confirmed], [2, 4]);
+  assert.deepEqual([counts.awaiting, counts.confirmed], [3, 5]);
   const again = await bot.post("orders/sibotes/5001048/confirm");
   assert.deepEqual([again.status, again.json.code], [409, "not-allowed"]);
   assert.ok(again.json.error.trim());
@@ -909,7 +969,7 @@ test("a reply in the example lands in the chat, silences the bot there and ends 
   assert.deepEqual([messages[4].author, messages[4].text, messages[4].ai, messages[4].file], ["human", "Salam, bəli, uyğundur.", false, false]);
   assert.deepEqual([chat.waiting, chat.botPaused, chat.lastAuthor, chat.lastText], [false, true, "human", "Salam, bəli, uyğundur."]);
   assert.deepEqual((await bot.get("chats?filter=waiting")).json.chats.map((item) => item.id), [202, 102, 203]);
-  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.waiting), [1, 2]);
+  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.waiting), [1, 2, 0]);
   assert.equal((await bot.get("chats")).json.chats[0].id, 101);
 });
 
@@ -1022,9 +1082,434 @@ test("every example bot starts from the same state: nothing leaks from one test 
   const first = await demo();
   await first.post("power", { action: "off" });
   await first.post("chats/sibotes/101/reply", { text: "Salam", key: key("leak") });
+  await first.post("orders/sibotes/5001046/ship");
+  await first.post("orders/bulk", { action: "confirm", orders: [{ store: "sibotes", id: "5001048" }] });
   const second = await demo();
-  assert.deepEqual((await second.get("overview")).json.stores.map((store) => store.power.on), [true, false]);
+  assert.deepEqual((await second.get("overview")).json.stores.map((store) => store.power.on), [true, false, true]);
   assert.equal((await second.get("chats/sibotes/101")).json.messages.length, 4);
+  assert.deepEqual([(await orderOf(second, "#1046")).status, (await orderOf(second, "#1048")).status], ["confirmed", "awaiting"]);
+});
+
+// The stages of an order: what the example bot says can be done, and what each step does.
+
+const SEEDED = {
+  queued: ["#1049", []],
+  awaiting: ["#1048", ["confirm", "resend"]],
+  "cancel-requested": ["#1047", ["confirm"]],
+  confirmed: ["#1046", ["ship"]],
+  undelivered: ["#1045", ["confirm", "resend"]],
+  "not-sent": ["#2015", ["confirm"]],
+  shipped: ["#1042", ["deliver", "return", "undo"]],
+  cancelled: ["#1041", []],
+  delivered: ["#3009", ["undo"]],
+  returned: ["#1040", ["undo"]],
+};
+const AFTER = { confirm: () => "confirmed", resend: () => "queued", ship: () => "shipped", deliver: () => "delivered", return: () => "returned", undo: (from) => (from === "shipped" ? "confirmed" : "shipped") };
+const step = (bot, order, action) => bot.post(`orders/${order.store}/${order.id}/${action}`);
+
+test("the example has an order in every status the page has a name for", async () => {
+  const statuses = new Set((await (await demo()).get("orders")).json.orders.map((order) => order.status));
+  assert.deepEqual([...statuses].sort(), [...format.ORDER_STATUSES].sort());
+  assert.deepEqual(Object.keys(SEEDED).sort(), [...format.ORDER_STATUSES].sort());
+});
+
+test("every example order says what can be done to it, whether to call, and what the customer ordered before", async () => {
+  const { orders } = (await (await demo()).get("orders")).json;
+  for (const order of orders) {
+    assert.ok(Array.isArray(order.actions) && order.actions.every((action) => actions.ORDER_ACTIONS.includes(action)), order.name);
+    assert.equal(typeof order.stale, "boolean", order.name);
+    assert.ok(order.note === null || (typeof order.note === "string" && order.note.trim()), order.name);
+    assert.ok(order.stageAt === null || !Number.isNaN(Date.parse(order.stageAt)), order.name);
+    assert.equal(order.history === null, order.phone === null, order.name);
+    if (order.history) assert.deepEqual(Object.keys(order.history), ["orders", "delivered", "returned"], order.name);
+    // The two older flags say the same as the list, so an older page still works with this bot.
+    assert.deepEqual([order.canConfirm, order.canResend], [order.actions.includes("confirm"), order.actions.includes("resend")], order.name);
+    // What the bot keeps for itself stays with it.
+    assert.ok(!("shippedAt" in order), order.name);
+  }
+});
+
+for (const [status, [name, can]] of Object.entries(SEEDED)) {
+  test(`an example order that is ${status} offers ${can.join(", ") || "nothing"}`, async () => {
+    const order = await orderOf(await demo(), name);
+    assert.deepEqual([order.status, order.actions], [status, can]);
+    assert.deepEqual(actions.orderActions(order), can);
+  });
+
+  for (const action of ["confirm", "resend", "ship", "deliver", "return", "undo"]) {
+    if (can.includes(action)) {
+      test(`an example order that is ${status} takes "${action}" and is ${AFTER[action](status)} afterwards`, async () => {
+        const bot = await demo();
+        const before = await orderOf(bot, name);
+        assert.deepEqual(await step(bot, before, action), OK);
+        const after = await orderOf(bot, name);
+        assert.equal(after.status, AFTER[action](status));
+        assert.ok(!after.actions.includes(action) || action === "undo");
+        // Nothing but the order's stage moved.
+        assert.deepEqual([after.id, after.store, after.name, after.customer, after.phone, after.items, after.total, after.at], [before.id, before.store, before.name, before.customer, before.phone, before.items, before.total, before.at]);
+      });
+    } else {
+      test(`an example order that is ${status} refuses "${action}" and stays as it was`, async () => {
+        const bot = await demo();
+        const before = await orderOf(bot, name);
+        const refused = await step(bot, before, action);
+        assert.deepEqual([refused.status, refused.json.code], [409, "not-allowed"]);
+        assert.ok(refused.json.error.trim());
+        assert.deepEqual(Object.keys(refused.json).sort(), ["code", "error"]);
+        assert.deepEqual(await orderOf(bot, name), before);
+      });
+    }
+  }
+}
+
+test("each refusal of a stage says in its own words why", async () => {
+  const bot = await demo();
+  const order = await orderOf(bot, "#1041");
+  const said = [];
+  for (const action of ["confirm", "resend", "ship", "deliver", "return", "undo"]) said.push((await step(bot, order, action)).json.error);
+  assert.equal(new Set(said).size, 6);
+});
+
+for (const action of ["ship", "deliver", "return", "undo"]) {
+  for (const path of [`orders/sibotes/5009999/${action}`, `orders/belviamed/5001046/${action}`, `orders/nostore/5001046/${action}`, `orders/numune/0/${action}`]) {
+    test(`the change ${path} on an order that is not there answers 409 gone`, async () => {
+      const { status, json } = await (await demo()).post(path);
+      assert.deepEqual([status, json.code], [409, "gone"]);
+      assert.ok(json.error.trim());
+    });
+  }
+}
+
+for (const path of ["orders/sibotes/5001046/shipped", "orders/sibotes/5001046/unship", "orders/sibotes/5001046/Ship", "orders/sibotes/5001046/ship/now", "orders/Sibotes/5001046/ship", "orders/sibotes/5001042/delivered", "orders/sibotes/5001042/refund"]) {
+  test(`the example bot is not even asked for ${path}`, async () => {
+    const bot = await demo();
+    assert.equal((await bot.post(path)).status, 404);
+    assert.deepEqual([(await orderOf(bot, "#1046")).status, (await orderOf(bot, "#1042")).status], ["confirmed", "shipped"]);
+  });
+}
+
+test("handing an example order to the courier stamps the moment and opens the next steps", async () => {
+  const bot = await demo();
+  const before = Date.now();
+  assert.deepEqual(await bot.post("orders/sibotes/5001046/ship"), OK);
+  const order = await orderOf(bot, "#1046");
+  assert.deepEqual([order.status, order.actions, order.canConfirm, order.canResend], ["shipped", ["deliver", "return", "undo"], false, false]);
+  assert.ok(Date.parse(order.stageAt) >= before - 1000 && Date.parse(order.stageAt) <= Date.now() + 1000);
+  const { counts } = (await bot.get("orders")).json;
+  assert.deepEqual([counts.confirmed, counts.shipped, format.countAll(counts)], [3, 3, 17]);
+  const again = await bot.post("orders/sibotes/5001046/ship");
+  assert.deepEqual([again.status, again.json.code], [409, "not-allowed"]);
+});
+
+test("an example order walks its whole life forward: confirmed, with the courier, delivered", async () => {
+  const bot = await demo();
+  const order = await orderOf(bot, "#1048");
+  const seen = [order.status];
+  for (const action of ["confirm", "ship", "deliver"]) {
+    assert.deepEqual(await step(bot, order, action), OK);
+    seen.push((await orderOf(bot, "#1048")).status);
+  }
+  assert.deepEqual(seen, ["awaiting", "confirmed", "shipped", "delivered"]);
+  assert.deepEqual((await orderOf(bot, "#1048")).actions, ["undo"]);
+});
+
+test("undo takes an example order back one stage at a time, and stops at the confirmation", async () => {
+  const bot = await demo();
+  const order = await orderOf(bot, "#3012");
+  await step(bot, order, "ship");
+  const shippedAt = (await orderOf(bot, "#3012")).stageAt;
+  await step(bot, order, "deliver");
+  const delivered = await orderOf(bot, "#3012");
+  assert.equal(delivered.status, "delivered");
+  assert.ok(delivered.stageAt >= shippedAt);
+
+  assert.deepEqual(await step(bot, order, "undo"), OK);
+  const back = await orderOf(bot, "#3012");
+  // With the courier again, since the moment it was first handed over.
+  assert.deepEqual([back.status, back.stageAt, back.actions], ["shipped", shippedAt, ["deliver", "return", "undo"]]);
+
+  assert.deepEqual(await step(bot, order, "undo"), OK);
+  const confirmed = await orderOf(bot, "#3012");
+  assert.deepEqual([confirmed.status, confirmed.stageAt, confirmed.actions], ["confirmed", null, ["ship"]]);
+  // The confirmation itself is not undone here, and its location stays.
+  assert.deepEqual([confirmed.location, confirmed.locatedAt], [order.location, order.locatedAt]);
+  const refused = await step(bot, order, "undo");
+  assert.deepEqual([refused.status, refused.json.code], [409, "not-allowed"]);
+  assert.equal((await orderOf(bot, "#3012")).status, "confirmed");
+});
+
+test("a return marked by mistake is undone, and the order can then be delivered after all", async () => {
+  const bot = await demo();
+  const order = await orderOf(bot, "#1042");
+  assert.deepEqual(await step(bot, order, "return"), OK);
+  assert.deepEqual([(await orderOf(bot, "#1042")).status, (await orderOf(bot, "#1042")).actions], ["returned", ["undo"]]);
+  for (const action of ["deliver", "return", "ship", "confirm"]) assert.equal((await step(bot, order, action)).status, 409, action);
+  assert.deepEqual(await step(bot, order, "undo"), OK);
+  const back = await orderOf(bot, "#1042");
+  assert.deepEqual([back.status, back.stageAt], ["shipped", order.stageAt]);
+  assert.deepEqual(await step(bot, order, "deliver"), OK);
+  assert.equal((await orderOf(bot, "#1042")).status, "delivered");
+});
+
+for (const name of ["#3009", "#1040"]) {
+  test(`undoing the closed example order ${name} puts it back with the courier, at the time it was handed over`, async () => {
+    const bot = await demo();
+    const closed = await orderOf(bot, name);
+    assert.deepEqual(await step(bot, closed, "undo"), OK);
+    const back = await orderOf(bot, name);
+    assert.equal(back.status, "shipped");
+    assert.ok(back.stageAt < closed.stageAt && back.stageAt > closed.locatedAt);
+  });
+}
+
+test("the example orders to call are the ones without a location for hours and the ones a message did not reach", async () => {
+  const bot = await demo();
+  const { orders } = (await bot.get("orders")).json;
+  assert.deepEqual(names(orders.filter((order) => order.stale)), ["#3010", "#2014"]);
+  // A fresh order that waits for a location is not called yet.
+  assert.deepEqual(names(orders.filter((order) => order.status === "awaiting" && !order.stale)), ["#1048", "#2017"]);
+  assert.deepEqual(names((await bot.get("orders?status=to-call")).json.orders), ["#1045", "#3010", "#2014"]);
+  assert.deepEqual((await bot.get("orders?status=to-call")).json.orders.map((order) => order.status), ["undelivered", "awaiting", "awaiting"]);
+});
+
+test("an example order leaves the orders to call once it is confirmed or its message goes out again", async () => {
+  const bot = await demo();
+  assert.deepEqual(await bot.post("orders/numune/5003010/confirm"), OK);
+  assert.deepEqual(names((await bot.get("orders?status=to-call")).json.orders), ["#1045", "#2014"]);
+  assert.equal((await orderOf(bot, "#3010")).stale, false);
+  assert.deepEqual(await bot.post("orders/sibotes/5001045/resend"), OK);
+  const left = (await bot.get("orders?status=to-call")).json;
+  assert.deepEqual([names(left.orders), left.counts["to-call"]], [["#2014"], 1]);
+  assert.deepEqual((await bot.get("overview")).json.stores.map((store) => store.pipeline.toCall), [0, 1, 0]);
+});
+
+test("the count of orders to call follows the store and the search like every other count", async () => {
+  const bot = await demo();
+  const count = async (question) => (await bot.get(`orders${question}`)).json.counts["to-call"];
+  assert.deepEqual([await count(""), await count("?store=sibotes"), await count("?store=belviamed"), await count("?store=numune"), await count("?q=fidan"), await count("?q=aysel"), await count("?status=shipped")], [3, 1, 1, 1, 1, 0, 3]);
+});
+
+for (const [name, history] of [
+  ["#1048", { orders: 1, delivered: 1, returned: 0 }],
+  ["#3009", { orders: 1, delivered: 0, returned: 0 }],
+  ["#1045", { orders: 1, delivered: 0, returned: 1 }],
+  ["#1040", { orders: 1, delivered: 0, returned: 0 }],
+  ["#1049", { orders: 0, delivered: 0, returned: 0 }],
+  ["#2016", { orders: 0, delivered: 0, returned: 0 }],
+  ["#3011", null],
+]) {
+  test(`the example order ${name} knows the same number's other orders, in whatever store: ${JSON.stringify(history)}`, async () => {
+    const bot = await demo();
+    assert.deepEqual((await orderOf(bot, name)).history, history);
+    // The history is the customer's, not the filter's.
+    const alone = (await bot.get(`orders?q=${encodeURIComponent(name)}`)).json.orders[0];
+    assert.deepEqual(alone.history, history);
+  });
+}
+
+test("the history of a customer follows what happens to their other orders", async () => {
+  const bot = await demo();
+  assert.deepEqual(await bot.post("orders/sibotes/5001040/undo"), OK);
+  assert.deepEqual((await orderOf(bot, "#1045")).history, { orders: 1, delivered: 0, returned: 0 });
+  assert.deepEqual(await bot.post("orders/sibotes/5001040/deliver"), OK);
+  assert.deepEqual((await orderOf(bot, "#1045")).history, { orders: 1, delivered: 1, returned: 0 });
+  assert.deepEqual(format.historyOf(await orderOf(bot, "#1045")), { earlier: 1, returned: 0 });
+});
+
+test("the bot's note stands with the order it is about, and goes once the order is confirmed by hand", async () => {
+  const bot = await demo();
+  const { orders } = (await bot.get("orders")).json;
+  assert.deepEqual(names(orders.filter((order) => order.note)), ["#1045", "#2015"]);
+  assert.ok(orders.find((order) => order.name === "#1045").note.length > 120);
+  assert.deepEqual(await bot.post("orders/sibotes/5001045/confirm"), OK);
+  assert.equal((await orderOf(bot, "#1045")).note, null);
+});
+
+test("the example overview says per store how many orders stand at each stage", async () => {
+  const bot = await demo();
+  const pipelines = async () => (await bot.get("overview")).json.stores.map((store) => store.pipeline);
+  assert.deepEqual(await pipelines(), [{ awaiting: 1, confirmed: 2, shipped: 1, toCall: 1 }, { awaiting: 2, confirmed: 1, shipped: 0, toCall: 1 }, { awaiting: 1, confirmed: 1, shipped: 1, toCall: 1 }]);
+  const all = (await bot.get("overview")).json.stores;
+  assert.deepEqual(stores.pipelineOf(all), { awaiting: 4, confirmed: 4, shipped: 2, toCall: 3 });
+  assert.deepEqual(stores.pipelineOf(stores.shownStores(all, "belviamed")), { awaiting: 2, confirmed: 1, shipped: 0, toCall: 1 });
+  // The numbers of the overview are the numbers the order list shows behind them.
+  const { counts } = (await bot.get("orders")).json;
+  assert.deepEqual(stores.pipelineOf(all), { awaiting: counts.awaiting, confirmed: counts.confirmed, shipped: counts.shipped, toCall: counts["to-call"] });
+  await bot.post("orders/sibotes/5001046/ship");
+  await bot.post("orders/belviamed/5002014/confirm");
+  assert.deepEqual(await pipelines(), [{ awaiting: 1, confirmed: 1, shipped: 2, toCall: 1 }, { awaiting: 1, confirmed: 2, shipped: 0, toCall: 0 }, { awaiting: 1, confirmed: 1, shipped: 1, toCall: 1 }]);
+});
+
+// Many orders at once
+
+const ref = (store, number) => ({ store, id: String(5_000_000 + number) });
+const bulk = (bot, action, orders) => bot.post("orders/bulk", { action, orders });
+
+test("a bulk change in the example answers for every order by itself: done, refused, or gone", async () => {
+  const bot = await demo();
+  const { status, json } = await bulk(bot, "ship", [ref("sibotes", 1046), ref("sibotes", 1048), ref("sibotes", 9999), { store: "nostore", id: "1" }, ref("belviamed", 2016)]);
+  assert.equal(status, 200);
+  assert.equal(json.ok, true);
+  assert.deepEqual(json.results.map((result) => [result.store, result.id, result.ok, result.code ?? null]), [
+    ["sibotes", "5001046", true, null],
+    ["sibotes", "5001048", false, "not-allowed"],
+    ["sibotes", "5009999", false, "gone"],
+    ["nostore", "1", false, "gone"],
+    ["belviamed", "5002016", true, null],
+  ]);
+  for (const result of json.results) assert.equal(Boolean(result.error?.trim()), !result.ok);
+  assert.deepEqual([(await orderOf(bot, "#1046")).status, (await orderOf(bot, "#1048")).status, (await orderOf(bot, "#2016")).status], ["shipped", "awaiting", "shipped"]);
+});
+
+for (const [action, numbers, statuses] of [
+  ["confirm", [["sibotes", 1048], ["sibotes", 1047], ["belviamed", 2015], ["sibotes", 1049]], ["confirmed", "confirmed", "confirmed", "queued"]],
+  ["ship", [["numune", 3012], ["sibotes", 1044], ["sibotes", 1042]], ["shipped", "shipped", "shipped"]],
+  ["deliver", [["numune", 3011], ["sibotes", 1042], ["sibotes", 1046]], ["delivered", "delivered", "confirmed"]],
+  ["return", [["sibotes", 1042], ["numune", 3009], ["numune", 3011]], ["returned", "delivered", "returned"]],
+]) {
+  test(`a bulk "${action}" in the example changes the orders that take it and leaves the others`, async () => {
+    const bot = await demo();
+    const before = (await bot.get("orders")).json.orders;
+    const asked = numbers.map(([store, number]) => ref(store, number));
+    const { status, json } = await bulk(bot, action, asked);
+    assert.equal(status, 200);
+    assert.deepEqual(json.results.map(({ store, id }) => ({ store, id })), asked);
+    const after = (await bot.get("orders")).json.orders;
+    const now = (id) => after.find((order) => order.id === id);
+    assert.deepEqual(asked.map(({ id }) => now(id).status), statuses);
+    // An order is reported done exactly when the bot had offered the action for it.
+    assert.deepEqual(json.results.map((result) => result.ok), asked.map(({ id }) => before.find((order) => order.id === id).actions.includes(action)));
+    // Nobody else's order moved.
+    const touched = new Set(asked.map(({ id }) => id));
+    assert.deepEqual(after.filter((order) => !touched.has(order.id)).map((order) => order.status), before.filter((order) => !touched.has(order.id)).map((order) => order.status));
+  });
+}
+
+test("an order named twice in one bulk change is changed once and refused the second time", async () => {
+  const bot = await demo();
+  const { json } = await bulk(bot, "ship", [ref("sibotes", 1046), ref("sibotes", 1046)]);
+  assert.deepEqual(json.results.map((result) => [result.ok, result.code ?? null]), [[true, null], [false, "not-allowed"]]);
+  assert.equal((await orderOf(bot, "#1046")).status, "shipped");
+});
+
+test("a bulk change of exactly a hundred orders is taken, and answered a hundred times", async () => {
+  const bot = await demo();
+  const many = Array.from({ length: 100 }, (_, index) => ref("sibotes", index === 0 ? 1046 : 7000 + index));
+  const { status, json } = await bulk(bot, "ship", many);
+  assert.equal(status, 200);
+  assert.equal(json.results.length, 100);
+  assert.deepEqual([json.results.filter((result) => result.ok).length, json.results.filter((result) => result.code === "gone").length], [1, 99]);
+  assert.equal(actions.BULK_LIMIT, 100);
+});
+
+const ONE = ref("sibotes", 1046);
+for (const [why, body] of [
+  ["without anything", {}],
+  ["without orders", { action: "ship" }],
+  ["without an action", { orders: [ONE] }],
+  ["with no orders", { action: "ship", orders: [] }],
+  ["with a hundred and one orders", { action: "ship", orders: Array.from({ length: 101 }, () => ONE) }],
+  ["with five hundred orders", { action: "ship", orders: Array.from({ length: 500 }, () => ONE) }],
+  ["with an action that is only for one order: resend", { action: "resend", orders: [ONE] }],
+  ["with an action that is only for one order: undo", { action: "undo", orders: [ONE] }],
+  ["with an unknown action", { action: "delete", orders: [ONE] }],
+  ["with an action in capitals", { action: "Ship", orders: [ONE] }],
+  ["with a list of actions", { action: ["ship"], orders: [ONE] }],
+  ["with an empty action", { action: "", orders: [ONE] }],
+  ["with a null action", { action: null, orders: [ONE] }],
+  ["with orders as a word", { action: "ship", orders: "all" }],
+  ["with orders as an object", { action: "ship", orders: { 0: ONE } }],
+  ["with a null among the orders", { action: "ship", orders: [ONE, null] }],
+  ["with a number as an order's id", { action: "ship", orders: [{ store: "sibotes", id: 5001046 }] }],
+  ["with an order that has no store", { action: "ship", orders: [{ id: "5001046" }] }],
+  ["with an order that has no id", { action: "ship", orders: [{ store: "sibotes" }] }],
+  ["with orders as pairs", { action: "ship", orders: [["sibotes", "5001046"]] }],
+  ["with orders as words", { action: "ship", orders: ["sibotes/5001046"] }],
+]) {
+  test(`a bulk change ${why} is refused as a whole, and changes nothing`, async () => {
+    const bot = await demo();
+    const { status, json } = await bot.post("orders/bulk", body);
+    assert.deepEqual([status, json.code], [400, "bad-request"]);
+    assert.ok(json.error.trim());
+    assert.equal(json.results, undefined);
+    assert.equal((await orderOf(bot, "#1046")).status, "confirmed");
+  });
+}
+
+test("a bulk change cannot be read, and the stages cannot either", async () => {
+  const bot = await demo();
+  for (const path of ["orders/bulk", "orders/bulk?action=ship", "orders/sibotes/5001046/ship", "orders/sibotes/5001042/undo"]) assert.equal((await bot.get(path)).status, 404, path);
+  assert.equal((await orderOf(bot, "#1046")).status, "confirmed");
+});
+
+// Every order of a filter at once
+
+test("the example export hands out every order of the filter at once, as the list shows them", async () => {
+  const bot = await demo();
+  const { status, json } = await bot.get("orders/export");
+  assert.equal(status, 200);
+  assert.deepEqual(Object.keys(json).sort(), ["orders", "truncated"]);
+  assert.equal(json.truncated, false);
+  assert.equal(json.orders.length, 17);
+  assert.deepEqual(json.orders, (await bot.get("orders")).json.orders);
+  // The list hands them out in pages; the export does not.
+  assert.equal((await bot.get("orders?limit=5")).json.orders.length, 5);
+});
+
+for (const [question, expected] of [
+  ["store=sibotes", ["#1049", "#1048", "#1047", "#1046", "#1045", "#1044", "#1042", "#1041", "#1040"]],
+  ["store=belviamed", ["#2017", "#2016", "#2015", "#2014"]],
+  ["store=numune", ["#3012", "#3011", "#3010", "#3009"]],
+  ["store=nostore", []],
+  ["status=confirmed", ["#3012", "#1046", "#1044", "#2016"]],
+  ["status=delivered", ["#3009"]],
+  ["status=returned", ["#1040"]],
+  ["status=to-call", ["#1045", "#3010", "#2014"]],
+  ["store=numune&status=shipped", ["#3011"]],
+  ["store=sibotes&status=to-call", ["#1045"]],
+  ["q=aysel", ["#1048", "#3009"]],
+  ["q=%231046", ["#1046"]],
+  ["q=994500000007", ["#1045", "#1040"]],
+  ["store=sibotes&status=returned&q=kamran", ["#1040"]],
+  ["store=belviamed&q=kamran", []],
+  ["q=nobody-by-this-name", []],
+  ["store=&status=&q=", ["#1049", "#1048", "#2017", "#1047", "#3012", "#1046", "#1045", "#1044", "#2016", "#2015", "#3011", "#3010", "#2014", "#1042", "#1041", "#3009", "#1040"]],
+]) {
+  test(`the example export of ${question} is exactly what the list of it holds`, async () => {
+    const bot = await demo();
+    const { status, json } = await bot.get(`orders/export?${question}`);
+    assert.equal(status, 200);
+    assert.deepEqual([names(json.orders), json.truncated], [expected, false]);
+    assert.deepEqual(names((await bot.get(`orders?${question}`)).json.orders), expected);
+  });
+}
+
+for (const question of ["limit=5", "before=2026-12-15T10:00:00.000Z", "status=done", "store=Sibotes", "page=2", "format=xlsx"]) {
+  test(`the example export is not asked with ${question}`, async () => {
+    assert.equal((await (await demo()).get(`orders/export?${question}`)).status, 400);
+  });
+}
+
+test("the example export follows a change at once", async () => {
+  const bot = await demo();
+  await bot.post("orders/sibotes/5001046/ship");
+  assert.deepEqual(names((await bot.get("orders/export?status=shipped")).json.orders), ["#1046", "#3011", "#1042"]);
+});
+
+test("an export that is longer than the bot hands out says that it was cut", () => {
+  const { capped } = loader()("demo.ts");
+  const list = (length) => Array.from({ length }, (_, index) => ({ store: "sibotes", id: String(index + 1) }));
+  assert.deepEqual(capped([]), { orders: [], truncated: false });
+  assert.deepEqual([capped(list(5), 3).orders.length, capped(list(5), 3).truncated], [3, true]);
+  // The newest come first in the list, and they are the ones that are kept.
+  assert.deepEqual(capped(list(5), 3).orders.map((order) => order.id), ["1", "2", "3"]);
+  assert.deepEqual([capped(list(3), 3).orders.length, capped(list(3), 3).truncated], [3, false]);
+  assert.deepEqual([capped(list(2), 3).orders.length, capped(list(2), 3).truncated], [2, false]);
+  assert.deepEqual([capped(list(2000)).orders.length, capped(list(2000)).truncated], [2000, false]);
+  assert.deepEqual([capped(list(2001)).orders.length, capped(list(2001)).truncated], [2000, true]);
+  const given = list(4);
+  capped(given, 2);
+  assert.equal(given.length, 4);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -1529,7 +2014,7 @@ test("any other failure of a reply leaves the box open, with the text still in i
 // Names, numbers, links and times
 // ---------------------------------------------------------------------------------------------
 
-const STATUS_NAMES = { awaiting: ["Konum bekliyor", "warn"], confirmed: ["Onaylandı", "ok"], "cancel-requested": ["İptal isteği", "bad"], undelivered: ["Ulaşmadı", "bad"], "not-sent": ["Gönderilmedi", "neutral"], queued: ["Sırada", "neutral"], shipped: ["Kargoda", "ok"], cancelled: ["İptal", "neutral"] };
+const STATUS_NAMES = { awaiting: ["Konum bekliyor", "warn"], confirmed: ["Onaylandı", "ok"], "cancel-requested": ["İptal isteği", "bad"], undelivered: ["Ulaşmadı", "bad"], "not-sent": ["Gönderilmedi", "neutral"], queued: ["Sırada", "neutral"], shipped: ["Kargoda", "ok"], delivered: ["Teslim edildi", "ok"], returned: ["İade edildi", "bad"], cancelled: ["İptal", "neutral"] };
 for (const [status, [text, tone]] of Object.entries(STATUS_NAMES)) {
   test(`an order that is ${status} is called "${text}"`, () => {
     assert.deepEqual(format.orderLabel(status), { text, tone });
@@ -1766,12 +2251,933 @@ for (const [hours, ends] of [["09:00–18:00", ["09:00", "18:00"]], ["20:00-09:0
 }
 
 // ---------------------------------------------------------------------------------------------
+// The store that is chosen for the whole section
+// ---------------------------------------------------------------------------------------------
+
+/** A browser's storage, as far as the section uses it. */
+function shelf(start = {}) {
+  const kept = new Map(Object.entries(start));
+  return { kept, getItem: (name) => (kept.has(name) ? kept.get(name) : null), setItem: (name, value) => void kept.set(name, String(value)), removeItem: (name) => void kept.delete(name) };
+}
+const shop = (key, name = key, more = {}) => ({ key, name, ...more });
+const THREE = [shop("sibotes", "Sibotes"), shop("belviamed", "BelviaMed"), shop("numune", "Nümunə Butik")];
+const SEVEN = [...THREE, shop("gul_evi", "Gül Evi"), shop("iki_qardas", "İki Qardaş"), shop("store6", "Şəki Halva"), shop("store7", "IŞIQ Optika")];
+
+for (const [count, shape] of [[0, "none"], [1, "none"], [2, "chips"], [3, "chips"], [5, "chips"], [6, "picker"], [7, "picker"], [40, "picker"]]) {
+  test(`with ${count} stores the store choice is offered as: ${shape}`, () => {
+    assert.equal(stores.storeFilterShape(count), shape);
+  });
+}
+
+test("up to five stores stand side by side; the sixth turns the chips into a list to search in", () => {
+  assert.equal(stores.CHIP_LIMIT, 5);
+  assert.equal(stores.storeFilterShape(stores.CHIP_LIMIT), "chips");
+  assert.equal(stores.storeFilterShape(stores.CHIP_LIMIT + 1), "picker");
+  assert.equal(stores.storeFilterShape(THREE.length), "chips");
+  assert.equal(stores.storeFilterShape(SEVEN.length), "picker");
+});
+
+test("the chosen store is remembered under one name, as the store's key", () => {
+  const box = shelf();
+  stores.saveStore("belviamed", box);
+  assert.deepEqual([...box.kept], [["mithra-whatsapp-store", "belviamed"]]);
+  assert.equal(stores.readStore(box), "belviamed");
+  stores.saveStore("sibotes", box);
+  assert.deepEqual([...box.kept], [["mithra-whatsapp-store", "sibotes"]]);
+});
+
+test("\"all stores\" is remembered by keeping nothing", () => {
+  const box = shelf({ "mithra-whatsapp-store": "sibotes", "something-else": "stays" });
+  stores.saveStore("", box);
+  assert.deepEqual([...box.kept], [["something-else", "stays"]]);
+  assert.equal(stores.readStore(box), "");
+  assert.equal(stores.readStore(shelf()), "");
+});
+
+for (const value of ["Sibotes", "si botes", "si-botes", "1store", "_store", "<script>", "sibotes/1", "sibotes\n", " sibotes", "", "store=1", "ə_store", "a".repeat(5) + "!"]) {
+  test(`${JSON.stringify(value)} is not a store's key: it is neither remembered nor read back`, () => {
+    const box = shelf({ "mithra-whatsapp-store": "sibotes" });
+    stores.saveStore(value, box);
+    assert.equal(box.kept.size, 0);
+    assert.equal(stores.readStore(shelf({ "mithra-whatsapp-store": value })), "");
+  });
+}
+
+test("only a text is read back from the storage, whatever else lies there", () => {
+  for (const value of [5, true, {}, [], ["sibotes"], null, undefined]) assert.equal(stores.readStore({ getItem: () => value, setItem() {}, removeItem() {} }), "");
+});
+
+test("a browser that refuses storage does not break the section", () => {
+  const refusing = { getItem() { throw new Error("denied"); }, setItem() { throw new Error("full"); }, removeItem() { throw new Error("denied"); } };
+  assert.equal(stores.readStore(refusing), "");
+  assert.doesNotThrow(() => stores.saveStore("sibotes", refusing));
+  assert.doesNotThrow(() => stores.saveStore("", refusing));
+  assert.equal(stores.readStore(null), "");
+  assert.doesNotThrow(() => stores.saveStore("sibotes", null));
+  // Without a browser at all, as on the server.
+  assert.equal(typeof stores.readStore(), "string");
+});
+
+test("a remembered store the bot no longer has means all stores", () => {
+  const box = shelf({ "mithra-whatsapp-store": "closed_shop" });
+  assert.equal(stores.readStore(box), "closed_shop");
+  assert.equal(stores.chosenStore(THREE, stores.readStore(box)), "");
+  assert.deepEqual(stores.shownStores(THREE, stores.chosenStore(THREE, stores.readStore(box))), THREE);
+  // Nothing is thrown away by reading: the store may only be away for a moment.
+  assert.equal(box.kept.get("mithra-whatsapp-store"), "closed_shop");
+});
+
+for (const [wanted, chosen] of [["sibotes", "sibotes"], ["belviamed", "belviamed"], ["numune", "numune"], ["", ""], ["nostore", ""], ["Sibotes", ""], ["sibotes ", ""], [null, ""], [undefined, ""], [0, ""], [["sibotes"], ""], [{ key: "sibotes" }, ""]]) {
+  test(`with three stores, wanting ${JSON.stringify(wanted)} shows ${chosen || "all stores"}`, () => {
+    assert.equal(stores.chosenStore(THREE, wanted), chosen);
+  });
+}
+
+test("with a single store, or none, there is nothing to choose: all of them are shown", () => {
+  assert.equal(stores.chosenStore([shop("sibotes")], "sibotes"), "");
+  assert.equal(stores.chosenStore([], "sibotes"), "");
+  assert.equal(stores.chosenStore([shop("sibotes"), shop("belviamed")], "sibotes"), "sibotes");
+});
+
+test("a choice shows that store alone, and no choice shows them all, in the bot's order", () => {
+  assert.deepEqual(stores.shownStores(THREE, "belviamed").map((store) => store.key), ["belviamed"]);
+  assert.deepEqual(stores.shownStores(THREE, "").map((store) => store.key), ["sibotes", "belviamed", "numune"]);
+  assert.deepEqual(stores.shownStores(THREE, "nostore"), []);
+  assert.deepEqual(stores.shownStores([], ""), []);
+  const all = stores.shownStores(THREE, "");
+  assert.notEqual(all, THREE);
+  assert.equal(all[0], THREE[0]);
+});
+
+for (const [typed, found] of [
+  ["", ["sibotes", "belviamed", "numune", "gul_evi", "iki_qardas", "store6", "store7"]],
+  ["   ", ["sibotes", "belviamed", "numune", "gul_evi", "iki_qardas", "store6", "store7"]],
+  ["belvia", ["belviamed"]],
+  ["BELVIA", ["belviamed"]],
+  ["  Med ", ["belviamed"]],
+  ["nümunə", ["numune"]],
+  ["NÜMUNƏ", ["numune"]],
+  ["numune", ["numune"]],
+  ["gül", ["gul_evi"]],
+  ["gul_", ["gul_evi"]],
+  ["QARDAŞ", ["iki_qardas"]],
+  ["i", ["sibotes", "belviamed", "numune", "gul_evi", "iki_qardas", "store6", "store7"]],
+  // The dotted and the dotless i are told apart by nobody who types in a hurry, or in capitals.
+  ["işıq", ["store7"]],
+  ["ISIQ", []],
+  ["IŞIQ", ["store7"]],
+  ["ışıq", ["store7"]],
+  ["İŞİQ", ["store7"]],
+  ["SIBOTES", ["sibotes"]],
+  ["sıbotes", ["sibotes"]],
+  ["İKİ", ["iki_qardas"]],
+  ["iki", ["iki_qardas"]],
+  ["store", ["store6", "store7"]],
+  ["halva", ["store6"]],
+  ["e", ["sibotes", "belviamed", "numune", "gul_evi", "store6", "store7"]],
+  ["zzz", []],
+  ["sibotes belviamed", []],
+]) {
+  test(`searching the stores for ${JSON.stringify(typed)} finds ${found.join(", ") || "none"}`, () => {
+    assert.deepEqual(stores.searchStores(SEVEN, typed).map((store) => store.key), found);
+  });
+}
+
+test("searching the stores changes nothing in the list, and survives a store without a name", () => {
+  const list = [shop("sibotes", "Sibotes"), { key: "nameless" }, { key: "odd", name: null }];
+  assert.deepEqual(stores.searchStores(list, "less").map((store) => store.key), ["nameless"]);
+  assert.deepEqual(stores.searchStores(list, "null"), []);
+  assert.equal(list.length, 3);
+  assert.notEqual(stores.searchStores(list, ""), list);
+});
+
+const pipe = (awaiting, confirmed, shipped, toCall) => ({ pipeline: { awaiting, confirmed, shipped, toCall } });
+
+test("the stages over all stores are the sum of the stores", () => {
+  assert.deepEqual(stores.pipelineOf([pipe(1, 2, 3, 4), pipe(10, 20, 30, 40), pipe(0, 0, 0, 0)]), { awaiting: 11, confirmed: 22, shipped: 33, toCall: 44 });
+  assert.deepEqual(stores.pipelineOf([pipe(1, 2, 3, 4)]), { awaiting: 1, confirmed: 2, shipped: 3, toCall: 4 });
+  assert.deepEqual(stores.pipelineOf([pipe(0, 0, 0, 0)]), { awaiting: 0, confirmed: 0, shipped: 0, toCall: 0 });
+});
+
+test("an older bot reports no stages: then there is nothing to show, which is not the same as zero", () => {
+  assert.equal(stores.pipelineOf([]), null);
+  assert.equal(stores.pipelineOf([{}, {}]), null);
+  assert.equal(stores.pipelineOf([{ pipeline: undefined }, { pipeline: null }]), null);
+  assert.equal(stores.pipelineOf([{ pipeline: "soon" }, { pipeline: 5 }]), null);
+});
+
+test("stores of a newer and an older bot side by side count what is reported", () => {
+  assert.deepEqual(stores.pipelineOf([{}, pipe(1, 2, 3, 4), { pipeline: null }]), { awaiting: 1, confirmed: 2, shipped: 3, toCall: 4 });
+});
+
+test("a stage count that is missing or is no number counts as none", () => {
+  assert.deepEqual(stores.pipelineOf([{ pipeline: {} }]), { awaiting: 0, confirmed: 0, shipped: 0, toCall: 0 });
+  assert.deepEqual(stores.pipelineOf([{ pipeline: { awaiting: "3", confirmed: null, shipped: -2, toCall: Number.NaN } }]), { awaiting: 0, confirmed: 0, shipped: 0, toCall: 0 });
+  assert.deepEqual(stores.pipelineOf([{ pipeline: { awaiting: 2.9, confirmed: Infinity, shipped: 1, toCall: 1, extra: 50 } }]), { awaiting: 2, confirmed: 0, shipped: 1, toCall: 1 });
+});
+
+test("summing the stages changes none of the stores", () => {
+  const first = pipe(1, 1, 1, 1);
+  stores.pipelineOf([first, pipe(2, 2, 2, 2)]);
+  assert.deepEqual(first, pipe(1, 1, 1, 1));
+});
+
+// ---------------------------------------------------------------------------------------------
+// What can be done to an order, and to many at once
+// ---------------------------------------------------------------------------------------------
+
+for (const [order, can] of [
+  [{ actions: ["ship"] }, ["ship"]],
+  [{ actions: ["deliver", "return", "undo"] }, ["deliver", "return", "undo"]],
+  [{ actions: ["undo", "return", "deliver"] }, ["deliver", "return", "undo"]],
+  [{ actions: ["resend", "confirm"] }, ["confirm", "resend"]],
+  [{ actions: ["confirm", "confirm", "ship"] }, ["confirm", "ship"]],
+  [{ actions: [] }, []],
+  [{ actions: ["refund", "archive"] }, []],
+  [{ actions: ["ship", "refund", 5, null, { a: 1 }, "SHIP", " ship"] }, ["ship"]],
+  // The list is the newer word: it wins over the flags, also when it is empty.
+  [{ actions: [], canConfirm: true, canResend: true }, []],
+  [{ actions: ["ship"], canConfirm: true }, ["ship"]],
+  // An older bot only has the two flags.
+  [{ canConfirm: true, canResend: true }, ["confirm", "resend"]],
+  [{ canConfirm: true, canResend: false }, ["confirm"]],
+  [{ canConfirm: false, canResend: true }, ["resend"]],
+  [{ canConfirm: false, canResend: false }, []],
+  [{}, []],
+  [{ canConfirm: "yes", canResend: 1 }, []],
+  [{ actions: "ship", canConfirm: true }, ["confirm"]],
+  [{ actions: null, canResend: true }, ["resend"]],
+  [{ actions: { ship: true } }, []],
+]) {
+  test(`an order that says ${JSON.stringify(order)} takes: ${can.join(", ") || "nothing"}`, () => {
+    assert.deepEqual(actions.orderActions(order), can);
+  });
+}
+
+test("the actions are six, the bulk ones are the routine three, and a return is never among them", () => {
+  assert.deepEqual(actions.ORDER_ACTIONS, ["confirm", "resend", "ship", "deliver", "return", "undo"]);
+  assert.deepEqual(actions.BULK_ACTIONS, ["confirm", "ship", "deliver"]);
+  for (const action of actions.BULK_ACTIONS) assert.ok(actions.ORDER_ACTIONS.includes(action));
+});
+
+test("an order is told apart by its store and its number together", () => {
+  assert.equal(actions.orderKey({ store: "sibotes", id: "5001046" }), "sibotes/5001046");
+  assert.notEqual(actions.orderKey({ store: "sibotes", id: "1" }), actions.orderKey({ store: "belviamed", id: "1" }));
+  assert.equal(actions.orderKey({ store: "sibotes", id: "1", name: "#1", extra: true }), "sibotes/1");
+});
+
+const shownOrder = (id, can, store = "sibotes") => ({ store, id: String(id), name: `#${id}`, actions: can });
+const LIST = [shownOrder(1, ["confirm", "resend"]), shownOrder(2, ["ship"]), shownOrder(3, ["deliver", "return", "undo"]), shownOrder(4, []), shownOrder(5, ["ship"], "belviamed"), shownOrder(6, ["undo"])];
+
+test("an order that left the list after a refresh is no longer chosen", () => {
+  assert.deepEqual(actions.keepShown(["sibotes/2", "sibotes/99", "belviamed/5"], LIST), ["sibotes/2", "belviamed/5"]);
+  assert.deepEqual(actions.keepShown(["sibotes/99"], LIST), []);
+  assert.deepEqual(actions.keepShown([], LIST), []);
+  assert.deepEqual(actions.keepShown(["sibotes/1"], []), []);
+  // The same number in another store is another order.
+  assert.deepEqual(actions.keepShown(["belviamed/2", "sibotes/5"], LIST), []);
+});
+
+test("what stays chosen keeps the order in which it was chosen, each order once", () => {
+  assert.deepEqual(actions.keepShown(["sibotes/3", "sibotes/1", "sibotes/3", "sibotes/2", "sibotes/1"], LIST), ["sibotes/3", "sibotes/1", "sibotes/2"]);
+  const chosen = ["sibotes/1", "sibotes/99"];
+  actions.keepShown(chosen, LIST);
+  assert.deepEqual(chosen, ["sibotes/1", "sibotes/99"]);
+});
+
+test("choosing and releasing orders, one or all that are shown", () => {
+  assert.deepEqual(actions.toggleKeys([], ["a"], true), ["a"]);
+  assert.deepEqual(actions.toggleKeys(["a"], ["b"], true), ["a", "b"]);
+  assert.deepEqual(actions.toggleKeys(["a", "b"], ["a"], false), ["b"]);
+  assert.deepEqual(actions.toggleKeys(["a", "b"], ["c"], false), ["a", "b"]);
+  // Choosing what is already chosen changes nothing, and each order is chosen once.
+  assert.deepEqual(actions.toggleKeys(["b", "a"], ["a"], true), ["b", "a"]);
+  assert.deepEqual(actions.toggleKeys(["b"], ["a", "b", "c", "a"], true), ["b", "a", "c"]);
+  assert.deepEqual(actions.toggleKeys(["a", "b", "c"], ["a", "b", "c"], false), []);
+  assert.deepEqual(actions.toggleKeys(["a"], [], true), ["a"]);
+  assert.deepEqual(actions.toggleKeys(["a"], [], false), ["a"]);
+  const before = ["a"];
+  actions.toggleKeys(before, ["b"], true);
+  assert.deepEqual(before, ["a"]);
+});
+
+for (const [selected, choices] of [
+  [[], []],
+  [["sibotes/1"], ["confirm"]],
+  [["sibotes/2"], ["ship"]],
+  [["sibotes/3"], ["deliver"]],
+  [["sibotes/4"], []],
+  [["sibotes/6"], []],
+  [["sibotes/1", "sibotes/2"], ["confirm", "ship"]],
+  [["sibotes/3", "sibotes/1"], ["confirm", "deliver"]],
+  [["sibotes/1", "sibotes/2", "sibotes/3", "sibotes/4", "belviamed/5", "sibotes/6"], ["confirm", "ship", "deliver"]],
+  [["sibotes/4", "sibotes/6", "belviamed/5"], ["ship"]],
+  [["sibotes/99"], []],
+  [["belviamed/2"], []],
+]) {
+  test(`with ${selected.join(", ") || "nothing"} chosen the bulk bar offers: ${choices.join(", ") || "nothing"}`, () => {
+    assert.deepEqual(actions.bulkChoices(LIST, selected), choices);
+  });
+}
+
+test("a bulk action never offers a return, a resend or an undo, even when every chosen order takes them", () => {
+  assert.deepEqual(actions.bulkChoices([shownOrder(1, ["resend", "return", "undo"])], ["sibotes/1"]), []);
+});
+
+test("an older bot's orders can still be confirmed in bulk, from their flag", () => {
+  const old = [{ store: "sibotes", id: "1", canConfirm: true, canResend: true }, { store: "sibotes", id: "2", canConfirm: false, canResend: false }];
+  assert.deepEqual(actions.bulkChoices(old, ["sibotes/1", "sibotes/2"]), ["confirm"]);
+  assert.deepEqual(actions.bulkPlan(old, ["sibotes/1", "sibotes/2"], "confirm"), { targets: [{ store: "sibotes", id: "1" }], skipped: ["sibotes/2"] });
+});
+
+test("a bulk change goes to the chosen orders that take it; the others are passed over, not sent", () => {
+  const all = LIST.map(actions.orderKey);
+  assert.deepEqual(actions.bulkPlan(LIST, all, "ship"), { targets: [{ store: "sibotes", id: "2" }, { store: "belviamed", id: "5" }], skipped: ["sibotes/1", "sibotes/3", "sibotes/4", "sibotes/6"] });
+  assert.deepEqual(actions.bulkPlan(LIST, all, "confirm"), { targets: [{ store: "sibotes", id: "1" }], skipped: ["sibotes/2", "sibotes/3", "sibotes/4", "belviamed/5", "sibotes/6"] });
+  assert.deepEqual(actions.bulkPlan(LIST, all, "deliver").targets, [{ store: "sibotes", id: "3" }]);
+  assert.deepEqual(actions.bulkPlan(LIST, all, "return").targets, [{ store: "sibotes", id: "3" }]);
+});
+
+test("a bulk plan holds only orders that are chosen and still shown, in the order of the list", () => {
+  assert.deepEqual(actions.bulkPlan(LIST, ["belviamed/5", "sibotes/2", "sibotes/99"], "ship"), { targets: [{ store: "sibotes", id: "2" }, { store: "belviamed", id: "5" }], skipped: [] });
+  assert.deepEqual(actions.bulkPlan(LIST, [], "ship"), { targets: [], skipped: [] });
+  assert.deepEqual(actions.bulkPlan([], ["sibotes/2"], "ship"), { targets: [], skipped: [] });
+  assert.deepEqual(actions.bulkPlan(LIST, ["sibotes/4"], "ship"), { targets: [], skipped: ["sibotes/4"] });
+  // Only what the bot needs to find the order is sent.
+  assert.deepEqual(Object.keys(actions.bulkPlan(LIST, ["sibotes/2"], "ship").targets[0]), ["store", "id"]);
+});
+
+for (const [length, size, sizes] of [[0, 100, []], [1, 100, [1]], [99, 100, [99]], [100, 100, [100]], [101, 100, [100, 1]], [200, 100, [100, 100]], [250, 100, [100, 100, 50]], [5, 2, [2, 2, 1]], [3, 1, [1, 1, 1]], [3, 0, [1, 1, 1]], [3, -4, [1, 1, 1]], [3, Number.NaN, [1, 1, 1]], [5, 2.9, [2, 2, 1]], [2, 1000, [2]]]) {
+  test(`${length} orders in pieces of ${size} are sent as ${JSON.stringify(sizes)}`, () => {
+    const list = Array.from({ length }, (_, index) => index);
+    const parts = actions.chunks(list, size);
+    assert.deepEqual(parts.map((part) => part.length), sizes);
+    assert.deepEqual(parts.flat(), list);
+  });
+}
+
+test("without a size, a long list goes in pieces of a hundred", () => {
+  assert.deepEqual(actions.chunks(Array.from({ length: 201 }, (_, index) => index)).map((part) => part.length), [100, 100, 1]);
+});
+
+const plan = (targets, skipped = []) => ({ targets: targets.map((id) => ({ store: "sibotes", id: String(id) })), skipped });
+const done = (id, store = "sibotes") => ({ store, id: String(id), ok: true });
+const refusedBy = (id, error = "Yalnız təsdiqlənmiş sifariş karqoya verilə bilər.", code = "not-allowed") => ({ store: "sibotes", id: String(id), ok: false, code, error });
+
+test("a bulk change that went through everywhere leaves nothing chosen", () => {
+  assert.deepEqual(actions.bulkOutcome(plan([1, 2, 3]), [done(1), done(2), done(3)]), { done: 3, left: 0, keep: [], error: null });
+});
+
+test("what a bulk change did not reach stays chosen: the orders passed over and the orders refused", () => {
+  assert.deepEqual(actions.bulkOutcome(plan([1, 2, 3], ["sibotes/8", "sibotes/9"]), [done(1), refusedBy(2), done(3)]), {
+    done: 2,
+    left: 3,
+    keep: ["sibotes/8", "sibotes/9", "sibotes/2"],
+    error: "Yalnız təsdiqlənmiş sifariş karqoya verilə bilər.",
+  });
+});
+
+test("the reason shown for a bulk change is the bot's sentence about the first order it refused", () => {
+  assert.equal(actions.bulkOutcome(plan([1, 2, 3]), [refusedBy(3, "üçüncü"), refusedBy(1, "birinci"), refusedBy(2, "ikinci")]).error, "birinci");
+  assert.equal(actions.bulkOutcome(plan([1, 2]), [refusedBy(1, "   "), refusedBy(2, "  ikinci  ")]).error, "ikinci");
+  assert.equal(actions.bulkOutcome(plan([1, 2]), [refusedBy(1, ""), refusedBy(2, null)]).error, null);
+  assert.equal(actions.bulkOutcome(plan([1]), [{ store: "sibotes", id: "1", ok: false, error: 5 }]).error, null);
+  // What the bot says about an order that went through is not a reason.
+  assert.equal(actions.bulkOutcome(plan([1]), [{ ...done(1), error: "yaxşı" }]).error, null);
+});
+
+test("an order the bot said nothing about counts as not changed", () => {
+  assert.deepEqual(actions.bulkOutcome(plan([1, 2]), [done(1)]), { done: 1, left: 1, keep: ["sibotes/2"], error: null });
+  assert.deepEqual(actions.bulkOutcome(plan([1, 2]), []), { done: 0, left: 2, keep: ["sibotes/1", "sibotes/2"], error: null });
+});
+
+test("an answer that is not a list, or holds things that are no answers, changes nothing", () => {
+  for (const results of [undefined, null, "ok", 5, {}, [null, 5, "x", {}, { store: "sibotes" }, { id: "1", ok: true }, { store: 1, id: 1, ok: true }]]) {
+    assert.deepEqual(actions.bulkOutcome(plan([1]), results), { done: 0, left: 1, keep: ["sibotes/1"], error: null });
+  }
+});
+
+test("only a plain yes counts as done, and the first answer about an order is the one that counts", () => {
+  for (const ok of ["true", 1, null, undefined, "yes"]) assert.equal(actions.bulkOutcome(plan([1]), [{ store: "sibotes", id: "1", ok }]).done, 0);
+  assert.deepEqual(actions.bulkOutcome(plan([1]), [refusedBy(1, "yox"), done(1)]), { done: 0, left: 1, keep: ["sibotes/1"], error: "yox" });
+  assert.equal(actions.bulkOutcome(plan([1]), [done(1), refusedBy(1, "yox")]).done, 1);
+});
+
+test("answers about orders that were not asked about are not counted", () => {
+  assert.deepEqual(actions.bulkOutcome(plan([1]), [done(1), done(2), done(1, "belviamed"), refusedBy(7, "başqa")]), { done: 1, left: 0, keep: [], error: null });
+});
+
+test("a bulk change with nothing to send only reports what it passed over", () => {
+  assert.deepEqual(actions.bulkOutcome(plan([], ["sibotes/4"]), []), { done: 0, left: 1, keep: ["sibotes/4"], error: null });
+  assert.deepEqual(actions.bulkOutcome(plan([]), []), { done: 0, left: 0, keep: [], error: null });
+});
+
+test("a whole bulk change, from the choice to what stays chosen", () => {
+  const selected = LIST.map(actions.orderKey);
+  const made = actions.bulkPlan(LIST, selected, "ship");
+  const outcome = actions.bulkOutcome(made, [done(2), { store: "belviamed", id: "5", ok: false, code: "gone", error: "Bu sifariş artıq yoxdur." }]);
+  assert.deepEqual(outcome, { done: 1, left: 5, keep: ["sibotes/1", "sibotes/3", "sibotes/4", "sibotes/6", "belviamed/5"], error: "Bu sifariş artıq yoxdur." });
+  // After the refresh the order that is gone is not in the list any more, and so not chosen either.
+  assert.deepEqual(actions.keepShown(outcome.keep, LIST.filter((order) => order.id !== "5")), ["sibotes/1", "sibotes/3", "sibotes/4", "sibotes/6"]);
+});
+
+// Sending a bulk change
+
+const refs = (length) => Array.from({ length }, (_, index) => ({ store: "sibotes", id: String(index + 1) }));
+/** Plays the bridge for bulk changes: answers every order with a yes, or as `answer` says. */
+function bulkBridge(answer = (body) => ({ ok: true, results: body.orders.map((order) => ({ ...order, ok: true })) })) {
+  const sent = [];
+  let open = 0;
+  const post = async (path, body) => {
+    sent.push({ path, body, open: ++open });
+    await new Promise((next) => setTimeout(next, 1));
+    open--;
+    return answer(body, sent.length);
+  };
+  return { sent, post };
+}
+
+test("a bulk change of up to a hundred orders is one call with the action and the orders", async () => {
+  const { sent, post } = bulkBridge();
+  const results = await client.sendBulk("ship", refs(3), post);
+  assert.deepEqual(sent.map(({ path, body }) => [path, body]), [["orders/bulk", { action: "ship", orders: refs(3) }]]);
+  assert.deepEqual(results, refs(3).map((order) => ({ ...order, ok: true })));
+});
+
+for (const [length, sizes] of [[1, [1]], [100, [100]], [101, [100, 1]], [250, [100, 100, 50]]]) {
+  test(`a bulk change of ${length} orders goes to the bot as ${JSON.stringify(sizes)}, one piece after another`, async () => {
+    const { sent, post } = bulkBridge();
+    const results = await client.sendBulk("confirm", refs(length), post);
+    assert.deepEqual(sent.map(({ body }) => body.orders.length), sizes);
+    assert.ok(sent.every(({ body }) => body.action === "confirm" && body.orders.length <= actions.BULK_LIMIT));
+    // Never two pieces at once: the bot changes them in the order they were chosen.
+    assert.ok(sent.every(({ open }) => open === 1));
+    assert.deepEqual(results.map(({ store, id }) => ({ store, id })), refs(length));
+  });
+}
+
+test("a bulk change of no orders asks the bot nothing", async () => {
+  const { sent, post } = bulkBridge();
+  assert.deepEqual(await client.sendBulk("ship", [], post), []);
+  assert.equal(sent.length, 0);
+});
+
+test("a bulk change the bot refuses as a whole fails like any other change", async () => {
+  for (const code of ["not-found", "bad-request", "expired", "offline", "asleep"]) {
+    const { post } = bulkBridge(() => { throw new client.BotError(code); });
+    const error = await failure(() => client.sendBulk("ship", refs(2), post));
+    assert.ok(error instanceof client.BotError);
+    assert.equal(error.code, code);
+  }
+});
+
+test("an older bot that does not know bulk changes gets the sentence about an older bot", async () => {
+  bridgeAnswers({ status: 404, json: { code: "not-found" } });
+  const error = await failure(() => client.sendBulk("ship", refs(2)));
+  assert.equal(error.code, "not-found");
+  assert.equal(error.message, new client.BotError("outdated").message);
+  assert.match(error.message, /desteklemiyor/);
+});
+
+test("a piece that fails after others went through does not hide what they did", async () => {
+  const { sent, post } = bulkBridge((body, call) => {
+    if (call === 2) throw new client.BotError("offline");
+    return { ok: true, results: body.orders.map((order) => ({ ...order, ok: true })) };
+  });
+  const results = await client.sendBulk("ship", refs(250), post);
+  assert.equal(sent.length, 3);
+  assert.equal(results.length, 250);
+  assert.deepEqual([results.slice(0, 100).every((result) => result.ok), results.slice(100, 200).every((result) => !result.ok && result.code === "offline" && result.error.trim()), results.slice(200).every((result) => result.ok)], [true, true, true]);
+  const outcome = actions.bulkOutcome({ targets: refs(250), skipped: [] }, results);
+  assert.deepEqual([outcome.done, outcome.left, outcome.keep.length, outcome.error], [150, 100, 100, new client.BotError("offline").message]);
+});
+
+test("a failure that is no bot error is still reported in words", async () => {
+  const { post } = bulkBridge((body, call) => {
+    if (call === 2) throw new TypeError("boom");
+    return { ok: true, results: body.orders.map((order) => ({ ...order, ok: true })) };
+  });
+  const results = await client.sendBulk("ship", refs(101), post);
+  assert.deepEqual([results[100].ok, results[100].code, results[100].error], [false, "failed", new client.BotError("failed").message]);
+  assert.ok(!results[100].error.includes("boom"));
+});
+
+test("an answer without a list of results is taken as no answer about any order", async () => {
+  for (const answer of [{}, { ok: true }, { ok: true, results: "all" }, { ok: true, results: null }, null, undefined]) {
+    const { post } = bulkBridge(() => answer);
+    assert.deepEqual(await client.sendBulk("ship", refs(2), post), []);
+  }
+  const { post } = bulkBridge(() => ({ ok: true }));
+  assert.deepEqual(actions.bulkOutcome({ targets: refs(2), skipped: [] }, await client.sendBulk("ship", refs(2), post)), { done: 0, left: 2, keep: ["sibotes/1", "sibotes/2"], error: null });
+});
+
+test("a bulk change reaches the bridge as one POST with JSON", async () => {
+  const calls = bridgeAnswers({ json: { ok: true, results: [{ store: "sibotes", id: "1", ok: true }, { store: "sibotes", id: "2", ok: false, code: "gone", error: "Bu sifariş artıq yoxdur." }] } });
+  const results = await client.sendBulk("deliver", refs(2));
+  assert.deepEqual([calls.length, calls[0].url, calls[0].method, calls[0].headers["content-type"], calls[0].body], [1, "/api/whatsapp/orders/bulk", "POST", "application/json", JSON.stringify({ action: "deliver", orders: refs(2) })]);
+  assert.deepEqual(results.map((result) => result.ok), [true, false]);
+});
+
+test("a bulk change through the bridge reaches the example bot and comes back per order", async () => {
+  const bot = await demo();
+  const post = async (path, body) => {
+    const { status, json } = await bot.post(path, body);
+    if (status !== 200) throw new client.BotError(json.code, json.error);
+    return json;
+  };
+  const { orders } = (await bot.get("orders")).json;
+  const selected = orders.map(actions.orderKey);
+  assert.deepEqual(actions.bulkChoices(orders, selected), ["confirm", "ship", "deliver"]);
+  const made = actions.bulkPlan(orders, selected, "ship");
+  assert.deepEqual(made.targets.map(actions.orderKey), ["numune/5003012", "sibotes/5001046", "sibotes/5001044", "belviamed/5002016"]);
+  const outcome = actions.bulkOutcome(made, await client.sendBulk("ship", made.targets, post));
+  assert.deepEqual([outcome.done, outcome.left, outcome.keep.length, outcome.error], [4, 13, 13, null]);
+  const after = (await bot.get("orders")).json;
+  assert.deepEqual([after.counts.confirmed, after.counts.shipped], [0, 6]);
+  // What stays chosen is still in the list, and none of it takes the same step again.
+  assert.deepEqual(actions.keepShown(outcome.keep, after.orders), outcome.keep);
+  assert.deepEqual(actions.bulkPlan(after.orders, outcome.keep, "ship").targets, []);
+});
+
+// ---------------------------------------------------------------------------------------------
+// The orders of a filter as a file
+// ---------------------------------------------------------------------------------------------
+
+const BOM = "\uFEFF";
+const HEAD = "Mağaza,Sipariş no,Tarih,Müşteri,Telefon,Ürünler,Tutar,Durum,Konum,Not";
+/** Reads a file the way a spreadsheet does: quoted cells may hold separators, quotes and line breaks. */
+function readCsv(text, separator = ",") {
+  const rows = [];
+  let cells = [];
+  let cell = "";
+  let quoted = false;
+  for (let at = 0; at < text.length; at++) {
+    const letter = text[at];
+    if (quoted) {
+      if (letter !== '"') cell += letter;
+      else if (text[at + 1] === '"') { cell += '"'; at++; }
+      else quoted = false;
+    } else if (letter === '"') quoted = true;
+    else if (letter === separator) { cells.push(cell); cell = ""; }
+    else if (letter === "\r" && text[at + 1] === "\n") { cells.push(cell); rows.push(cells); cells = []; cell = ""; at++; }
+    else cell += letter;
+  }
+  assert.equal(cell, "");
+  assert.equal(cells.length, 0);
+  return rows;
+}
+const sold = (change = {}) => ({
+  store: "sibotes", storeName: "Sibotes", id: "5001046", name: "#1046", customer: "Nigar", phone: "994500000003", items: "Kollagen krem × 1, Gecə maskası × 1", total: "72.00 AZN",
+  at: "2026-12-15T10:05:00.000Z", status: "confirmed", location: "https://maps.google.com/?q=40.4093,49.8671", locatedAt: null, tracking: null, chatId: null, adminUrl: null, canConfirm: false, canResend: false,
+  note: null, stale: false, history: null, actions: ["ship"], stageAt: null, ...change,
+});
+const fileOf = (orders, separator) => csv.ordersCsv(orders, "Asia/Baku", separator);
+const rowsOf = (orders, separator) => readCsv(fileOf(orders, separator).slice(1), separator);
+
+test("the file starts with the mark that tells Excel it is UTF-8, then the headings", () => {
+  const file = fileOf([]);
+  assert.equal(file.charCodeAt(0), 0xfeff);
+  assert.equal(file, `${BOM}${HEAD}\r\n`);
+  assert.equal([...Buffer.from(file, "utf8").subarray(0, 3)].map((byte) => byte.toString(16)).join(""), "efbbbf");
+  assert.equal(file.split(BOM).length, 2);
+});
+
+test("a filter without orders is a file with the headings alone", () => {
+  assert.deepEqual(rowsOf([]), [HEAD.split(",")]);
+});
+
+test("every order is one line, in the order given, each line ended with CR LF", () => {
+  const file = fileOf([sold(), sold({ name: "#1044", id: "5001044" }), sold({ name: "#1042", id: "5001042" })]);
+  assert.equal(file.split("\r\n").length, 5);
+  assert.ok(file.endsWith("\r\n") && !file.endsWith("\r\n\r\n"));
+  assert.ok(!/[^\r]\n/.test(file));
+  assert.deepEqual(readCsv(file.slice(1)).map((cells) => cells[1]), ["Sipariş no", "#1046", "#1044", "#1042"]);
+});
+
+test("an order's line holds the store, the number, the time, the customer, the phone with its plus, the items, the total, the status, the location and the note", () => {
+  const file = fileOf([sold({ note: "Müştəri zəng gözləyir." })]);
+  assert.equal(file, `${BOM}${HEAD}\r\nSibotes,#1046,2026-12-15 14:05,Nigar,+994500000003,"Kollagen krem × 1, Gecə maskası × 1",72.00 AZN,Onaylandı,"https://maps.google.com/?q=40.4093,49.8671",Müştəri zəng gözləyir.\r\n`);
+});
+
+test("the time in the file is on the reader's clock, in a shape every spreadsheet sorts", () => {
+  assert.equal(readCsv(csv.ordersCsv([sold()], "Asia/Baku").slice(1))[1][2], "2026-12-15 14:05");
+  assert.equal(readCsv(csv.ordersCsv([sold()], "UTC").slice(1))[1][2], "2026-12-15 10:05");
+  assert.equal(readCsv(csv.ordersCsv([sold({ at: "2026-12-31T21:30:00Z" })], "Asia/Baku").slice(1))[1][2], "2027-01-01 01:30");
+  assert.match(readCsv(csv.ordersCsv([sold()]).slice(1))[1][2], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  for (const at of ["", "soon", null, undefined, 5]) assert.equal(rowsOf([sold({ at })])[1][2], "");
+});
+
+for (const [value, written] of [
+  ["Aysel", "Aysel"],
+  ["", ""],
+  ["Aysel Məmmədova", "Aysel Məmmədova"],
+  ["Məmmədova, Aysel", '"Məmmədova, Aysel"'],
+  ['Aysel "Ay" Məmmədova', '"Aysel ""Ay"" Məmmədova"'],
+  ['"', '""""'],
+  ['""', '""""""'],
+  ["birinci sətir\nikinci sətir", '"birinci sətir\nikinci sətir"'],
+  ["birinci\r\nikinci", '"birinci\r\nikinci"'],
+  ["sonda sətir\r", '"sonda sətir\r"'],
+  ['a,"b"\nc', '"a,""b""\nc"'],
+  ["nöqtəli; vergül", "nöqtəli; vergül"],
+  ["  boşluqlu  ", "  boşluqlu  "],
+  ["tab\tiçində", "tab\tiçində"],
+  ["emoji 🙂 və ə ü ö ğ ı ş ç", "emoji 🙂 və ə ü ö ğ ı ş ç"],
+  [72, "72"],
+  [0, "0"],
+  [1.5, "1.5"],
+]) {
+  test(`the cell ${JSON.stringify(value)} is written as ${JSON.stringify(written)}`, () => {
+    assert.equal(csv.cell(value), written);
+    assert.deepEqual(readCsv(`${written}\r\n`), [[String(value)]]);
+  });
+}
+
+test("a value that is neither text nor a number becomes an empty cell", () => {
+  for (const value of [null, undefined, true, false, {}, [], ["a"], Number.NaN, Infinity, -Infinity, () => "x", Symbol.iterator]) assert.equal(csv.cell(value), "", String(value));
+});
+
+for (const [value, safe] of [
+  ["=1+1", "'=1+1"],
+  ["=HYPERLINK(\"https://evil.test\")", "'=HYPERLINK(\"https://evil.test\")"],
+  ["=cmd|' /C calc'!A0", "'=cmd|' /C calc'!A0"],
+  ["+1+1", "'+1+1"],
+  ["-1+1", "'-1+1"],
+  ["-5 AZN", "'-5 AZN"],
+  ["- qeyd", "'- qeyd"],
+  ["@SUM(A1:A9)", "'@SUM(A1:A9)"],
+  ["\t=1+1", "'\t=1+1"],
+  ["\r=1+1", "'\r=1+1"],
+  ["\tAysel", "'\tAysel"],
+  ["\rAysel", "'\rAysel"],
+  [" =1+1", "' =1+1"],
+  ["   +1", "'   +1"],
+  ["\n=1+1", "'\n=1+1"],
+  [" \t @x", "' \t @x"],
+  ["==", "'=="],
+  ["=", "'="],
+  ["+", "'+"],
+  ["-", "'-"],
+  ["@", "'@"],
+]) {
+  test(`the cell ${JSON.stringify(value)} could run as a formula: it is written as plain text, ${JSON.stringify(safe)}`, () => {
+    assert.equal(csv.plain(value), safe);
+    assert.equal(readCsv(`${csv.cell(value)}\r\n`)[0][0], safe);
+    assert.ok(!/^[=+\-@\t\r]/.test(readCsv(`${csv.cell(value)}\r\n`)[0][0]));
+  });
+}
+
+for (const value of ["Aysel", "", " ", "a=b", "1+1", "5-3", "e-poçt: a@b.test", "#1046", "72.00 AZN", "'=1+1", "(=1)", "\"=1\"", "ünvan = Yasamal", "1046", "Nigar\t=1", "Nigar\r\n=1"]) {
+  test(`the cell ${JSON.stringify(value)} cannot run as a formula and stays as it is`, () => {
+    assert.equal(csv.plain(value), value);
+  });
+}
+
+test("a cell that is made safe is still quoted when it needs to be", () => {
+  assert.equal(csv.cell('=A1,"B1"'), `"'=A1,""B1"""`);
+  assert.equal(csv.cell("=1\n=2"), `"'=1\n=2"`);
+  assert.equal(csv.cell("\r=1"), `"'\r=1"`);
+  assert.equal(csv.cell(-5), "'-5");
+});
+
+for (const [value, written] of [
+  ["994500000003", "+994500000003"],
+  ["994551234567", "+994551234567"],
+  ["1234567", "+1234567"],
+  ["123456789012345", "+123456789012345"],
+  // Anything but digits gets no plus, and is made as safe as any other cell.
+  ["+994500000003", "'+994500000003"],
+  ["=994500000003", "'=994500000003"],
+  ["-994500000003", "'-994500000003"],
+  ["@994500000003", "'@994500000003"],
+  ["994500000003+1", "994500000003+1"],
+  ["994 50 000 00 03", "994 50 000 00 03"],
+  ["050 000 00 03", "050 000 00 03"],
+  ["123456", "123456"],
+  ["1234567890123456", "1234567890123456"],
+  ["zəng edin", "zəng edin"],
+  ["=1+1", "'=1+1"],
+  ['a,"b"', '"a,""b"""'],
+  ["", ""],
+  [null, ""],
+  [undefined, ""],
+  [994500000003, "994500000003"],
+  [{}, ""],
+]) {
+  test(`the phone ${JSON.stringify(value)} is written as ${JSON.stringify(written)}`, () => {
+    assert.equal(csv.phoneCell(value), written);
+    assert.equal(rowsOf([sold({ phone: value })])[1][4], readCsv(`${written}\r\n`)[0][0]);
+  });
+}
+
+test("the only cells of a file that start with a sign are phone numbers, which are a plus and digits and nothing else", () => {
+  const nasty = sold({
+    storeName: "=Sibotes", name: "+1046", customer: "@Nigar", phone: "-994500000003", items: "=1+1", total: "-72.00 AZN", status: "=confirmed", location: "https://maps.google.com/?q=1,2", note: "\t=SUM(A1)",
+  });
+  const rows = rowsOf([nasty, sold({ note: "-" }), sold({ phone: "+994500000003", customer: " =x" })]);
+  for (const cells of rows.slice(1)) {
+    assert.equal(cells.length, 10);
+    for (const [index, cell] of cells.entries()) {
+      if (/^\+/.test(cell)) assert.match(cell, /^\+\d{7,15}$/, cell);
+      assert.ok(!/^\s*[=\-@]|^[\t\r]/.test(cell), `${index}: ${JSON.stringify(cell)}`);
+    }
+  }
+  assert.deepEqual(rows[1], ["'=Sibotes", "'+1046", "2026-12-15 14:05", "'@Nigar", "'-994500000003", "'=1+1", "'-72.00 AZN", "'=confirmed", "https://maps.google.com/?q=1,2", "'=SUM(A1)"]);
+});
+
+test("whatever a customer or a shop wrote, a line keeps its ten cells and reads back as it was written", () => {
+  const order = sold({ storeName: 'Sibotes, "Bakı"', customer: 'Aysel "Ay"\nMəmmədova', items: "Krem × 1\r\nSerum × 2, \"hədiyyə\"", total: "72,00 AZN", note: 'Qeyd: "zəng edin", sonra\nyazın;' });
+  const rows = rowsOf([order, sold()]);
+  assert.deepEqual(rows.map((cells) => cells.length), [10, 10, 10]);
+  assert.deepEqual(rows[1], ['Sibotes, "Bakı"', "#1046", "2026-12-15 14:05", 'Aysel "Ay"\nMəmmədova', "+994500000003", "Krem × 1\r\nSerum × 2, \"hədiyyə\"", "72,00 AZN", "Onaylandı", "https://maps.google.com/?q=40.4093,49.8671", 'Qeyd: "zəng edin", sonra\nyazın;']);
+});
+
+test("an order of an older bot, without the newer fields, is a full line with empty cells", () => {
+  const old = { store: "sibotes", storeName: "Sibotes", id: "5001046", name: "#1046", customer: null, phone: null, items: "Krem × 1", total: "34.90 AZN", at: "2026-12-15T10:05:00.000Z", status: "awaiting", location: null, locatedAt: null, tracking: null, chatId: null, adminUrl: null, canConfirm: true, canResend: true };
+  assert.deepEqual(rowsOf([old])[1], ["Sibotes", "#1046", "2026-12-15 14:05", "", "", "Krem × 1", "34.90 AZN", "Konum bekliyor", "", ""]);
+});
+
+test("an order with next to nothing in it is still a line of ten cells", () => {
+  assert.deepEqual(rowsOf([{ store: "sibotes", id: "7" }])[1], ["sibotes", "7", "", "", "", "", "", "?", "", ""]);
+  assert.deepEqual(rowsOf([{ store: "sibotes", id: "7", storeName: "  ", name: "", customer: 5, items: ["a"], total: {}, status: null, location: 5, note: false }])[1], ["sibotes", "7", "", "5", "", "", "", "?", "", ""]);
+});
+
+test("the store is called by its name and the order by its number, and by their keys when those are missing", () => {
+  assert.deepEqual(rowsOf([sold({ storeName: "Nümunə Butik", store: "numune" })])[1].slice(0, 2), ["Nümunə Butik", "#1046"]);
+  assert.deepEqual(rowsOf([sold({ storeName: undefined, name: undefined })])[1].slice(0, 2), ["sibotes", "5001046"]);
+  assert.deepEqual(rowsOf([sold({ storeName: null, name: "  " })])[1].slice(0, 2), ["sibotes", "5001046"]);
+});
+
+for (const [status, text] of Object.entries(STATUS_NAMES)) {
+  test(`in the file an order that is ${status} is called "${text[0]}"`, () => {
+    assert.equal(rowsOf([sold({ status })])[1][7], text[0]);
+  });
+}
+
+test("a status this page has no name for is written as the bot sent it, made safe", () => {
+  assert.equal(rowsOf([sold({ status: "on-hold" })])[1][7], "on-hold");
+  assert.equal(rowsOf([sold({ status: "=on-hold" })])[1][7], "'=on-hold");
+  assert.equal(rowsOf([sold({ status: "" })])[1][7], "?");
+  assert.equal(rowsOf([sold({ status: "constructor" })])[1][7], "constructor");
+});
+
+for (const location of ["http://maps.google.com/?q=1,2", "javascript:alert(1)", "maps.google.com", "=HYPERLINK(\"https://evil.test\")", "geo:40.4,49.8", "", null, undefined, 5, "https://"]) {
+  test(`a location of ${JSON.stringify(location)} is no safe address and stays out of the file`, () => {
+    assert.equal(rowsOf([sold({ location })])[1][8], "");
+  });
+}
+
+test("the note is written whole, however long", () => {
+  const note = "WhatsApp mesajı çatdıra bilmədi: bu nömrədə hesab tapılmadı. ".repeat(40).trim();
+  assert.equal(rowsOf([sold({ note })])[1][9], note);
+  assert.equal(rowsOf([sold({ note: "  boşluqlu qeyd \n" })])[1][9], "boşluqlu qeyd");
+  for (const none of [null, undefined, "", "   ", 0, false, {}]) assert.equal(rowsOf([sold({ note: none })])[1][9], none === 0 ? "0" : "");
+});
+
+test("the headings and the statuses of the file follow the language chosen in Mithra", () => {
+  for (const [language, index] of [["az", 0], ["en", 1], ["ru", 2]]) {
+    const rows = inLanguage(language, () => rowsOf([sold(), sold({ status: "returned" }), sold({ status: "delivered" })]));
+    assert.deepEqual(rows[0], HEAD.split(",").map((heading) => MESSAGES[heading][index]), language);
+    assert.deepEqual(rows.slice(1).map((cells) => cells[7]), [MESSAGES["Onaylandı"][index], MESSAGES["İade edildi"][index], MESSAGES["Teslim edildi"][index]], language);
+  }
+  assert.deepEqual(inLanguage("en", () => rowsOf([])[0]).slice(0, 5), ["Store", "Order", "Date", "Customer", "Phone"]);
+  assert.equal(rowsOf([])[0].join(","), HEAD);
+});
+
+test("with another separator the cells are quoted for that one", () => {
+  const order = sold({ customer: "Məmmədova; Aysel", total: "72,00 AZN" });
+  const file = fileOf([order], ";");
+  assert.ok(file.startsWith(`${BOM}${HEAD.replaceAll(",", ";")}\r\n`));
+  assert.ok(file.includes(';"Məmmədova; Aysel";') && file.includes(";72,00 AZN;"));
+  assert.deepEqual(rowsOf([order], ";")[1], ["Sibotes", "#1046", "2026-12-15 14:05", "Məmmədova; Aysel", "+994500000003", "Kollagen krem × 1, Gecə maskası × 1", "72,00 AZN", "Onaylandı", "https://maps.google.com/?q=40.4093,49.8671", ""]);
+  assert.equal(csv.cell("a;b", ";"), '"a;b"');
+  assert.equal(csv.cell("a,b", ";"), "a,b");
+  assert.equal(csv.phoneCell("a;b", ";"), '"a;b"');
+});
+
+test("making the file changes none of the orders", () => {
+  const orders = [sold(), sold({ note: "=1" })];
+  const before = JSON.stringify(orders);
+  fileOf(orders);
+  assert.equal(JSON.stringify(orders), before);
+});
+
+test("two thousand orders make a file of two thousand and one lines", () => {
+  const many = Array.from({ length: 2000 }, (_, index) => sold({ id: String(index), name: `#${index}` }));
+  const rows = rowsOf(many);
+  assert.equal(rows.length, 2001);
+  assert.ok(rows.every((cells) => cells.length === 10));
+  assert.deepEqual([rows[1][1], rows[2000][1]], ["#0", "#1999"]);
+});
+
+test("the whole example export makes a file a spreadsheet reads back cell by cell", async () => {
+  const { orders } = (await (await demo()).get("orders/export")).json;
+  const rows = rowsOf(orders);
+  assert.equal(rows.length, 18);
+  assert.ok(rows.every((cells) => cells.length === 10));
+  assert.deepEqual(rows.slice(1).map((cells) => cells[1]), names(orders));
+  assert.deepEqual([...new Set(rows.slice(1).map((cells) => cells[0]))], ["Sibotes", "BelviaMed", "Nümunə Butik"]);
+  const at = (name) => rows.find((cells) => cells[1] === name);
+  assert.deepEqual([at("#1048")[3], at("#1048")[4], at("#1048")[7], at("#1048")[8]], ["Aysel", "+994500000001", "Konum bekliyor", ""]);
+  // An order without a phone number has an empty cell, not a lone plus.
+  assert.deepEqual([at("#3011")[3], at("#3011")[4], at("#3011")[7]], ["Könül", "", "Kargoda"]);
+  assert.equal(at("#3012")[5], orders.find((order) => order.name === "#3012").items);
+  assert.equal(at("#1045")[9], orders.find((order) => order.name === "#1045").note);
+  assert.deepEqual([at("#3009")[7], at("#1040")[7]], ["Teslim edildi", "İade edildi"]);
+  assert.match(at("#1046")[8], /^https:\/\/maps\.google\.com\//);
+  for (const cells of rows.slice(1)) assert.match(cells[2], /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+});
+
+for (const [store, now, name] of [
+  ["", "2026-12-15T10:00:00Z", "whatsapp-orders-all-2026-12-15.csv"],
+  ["sibotes", "2026-12-15T10:00:00Z", "whatsapp-orders-sibotes-2026-12-15.csv"],
+  ["belvia_med2", "2026-01-05T00:00:00Z", "whatsapp-orders-belvia_med2-2026-01-05.csv"],
+  // The day is the reader's day: late in the evening in UTC it is already tomorrow in Baku.
+  ["numune", "2026-12-31T21:00:00Z", "whatsapp-orders-numune-2027-01-01.csv"],
+  // A name that could leave the folder or carry a command is cut down to what a store key may hold.
+  ["../../etc/passwd", "2026-12-15T10:00:00Z", "whatsapp-orders-etcpasswd-2026-12-15.csv"],
+  ["Sibotes Mağaza", "2026-12-15T10:00:00Z", "whatsapp-orders-ibotesaaza-2026-12-15.csv"],
+  ["<>:\"/\\|?*", "2026-12-15T10:00:00Z", "whatsapp-orders-all-2026-12-15.csv"],
+  ["a b.csv", "2026-12-15T10:00:00Z", "whatsapp-orders-abcsv-2026-12-15.csv"],
+]) {
+  test(`the file of ${JSON.stringify(store)} made at ${now} is called ${name}`, () => {
+    assert.equal(csv.csvName(store, Date.parse(now), "Asia/Baku"), name);
+    assert.match(csv.csvName(store, Date.parse(now), "Asia/Baku"), /^[a-z0-9_.-]+\.csv$/);
+  });
+}
+
+test("the name of the file needs no time or place to be given", () => {
+  assert.match(csv.csvName(""), /^whatsapp-orders-all-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.match(csv.csvName("sibotes"), /^whatsapp-orders-sibotes-\d{4}-\d{2}-\d{2}\.csv$/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Stages, counts and histories as the page shows them
+// ---------------------------------------------------------------------------------------------
+
+test("the statuses are ten, in the order of an order's life, and the orders to call are not one of them", () => {
+  assert.deepEqual(format.ORDER_STATUSES, ["awaiting", "confirmed", "cancel-requested", "undelivered", "not-sent", "queued", "shipped", "delivered", "returned", "cancelled"]);
+  assert.equal(format.TO_CALL, "to-call");
+  assert.ok(!format.ORDER_STATUSES.includes(format.TO_CALL));
+  assert.deepEqual(format.orderLabel(format.TO_CALL), { text: "to-call", tone: "neutral" });
+});
+
+for (const [language, delivered, returned] of [["tr", "Teslim edildi", "İade edildi"], ["az", "Çatdırıldı", "Geri qayıtdı"], ["en", "Delivered", "Returned"], ["ru", "Доставлен", "Возвращён"]]) {
+  test(`in ${language} a delivered order is "${delivered}" and one that came back is "${returned}"`, () => {
+    assert.deepEqual(inLanguage(language, () => [format.orderLabel("delivered"), format.orderLabel("returned")]), [{ text: delivered, tone: "ok" }, { text: returned, tone: "bad" }]);
+  });
+}
+
+const OLD_COUNTS = { awaiting: 3, confirmed: 3, "cancel-requested": 1, queued: 1, undelivered: 1, "not-sent": 1, cancelled: 1, shipped: 1 };
+const NEW_COUNTS = { ...OLD_COUNTS, delivered: 4, returned: 2, "to-call": 3 };
+
+test("an older bot does not count the newer chips: they show 0, and the others show what it counted", () => {
+  for (const status of ["delivered", "returned", "to-call"]) assert.equal(format.countOf(OLD_COUNTS, status), 0, status);
+  for (const [status, count] of Object.entries(OLD_COUNTS)) assert.equal(format.countOf(OLD_COUNTS, status), count, status);
+  assert.equal(format.countAll(OLD_COUNTS), 12);
+});
+
+test("a newer bot counts every chip", () => {
+  for (const [status, count] of Object.entries(NEW_COUNTS)) assert.equal(format.countOf(NEW_COUNTS, status), count, status);
+});
+
+test("the orders to call are counted beside the statuses, never on top of them", () => {
+  assert.equal(format.countAll(NEW_COUNTS), 18);
+  assert.equal(format.countAll({ "to-call": 5 }), 0);
+  assert.equal(format.countAll({ awaiting: 2, "to-call": 2 }), 2);
+  assert.equal(format.countOf({ awaiting: 2, "to-call": 2 }, "to-call"), 2);
+});
+
+for (const counts of [undefined, null, {}, { delivered: "4" }, { delivered: null }, { delivered: -1 }, { delivered: Number.NaN }, { delivered: {} }, { Delivered: 4 }]) {
+  test(`with the counts ${JSON.stringify(counts)} the chip of delivered orders shows 0`, () => {
+    assert.equal(format.countOf(counts, "delivered"), 0);
+  });
+}
+
+test("a count is a whole number of orders, and a name that every object has is not a status", () => {
+  assert.equal(format.countOf({ shipped: 2.7 }, "shipped"), 2);
+  assert.equal(format.countOf({ shipped: Infinity }, "shipped"), 0);
+  assert.equal(format.countOf({}, "constructor"), 0);
+  assert.equal(format.countOf({}, "toString"), 0);
+});
+
+for (const [history, shown] of [
+  [{ orders: 3, delivered: 2, returned: 1 }, { earlier: 3, returned: 1 }],
+  [{ orders: 1, delivered: 1, returned: 0 }, { earlier: 1, returned: 0 }],
+  [{ orders: 0, delivered: 0, returned: 0 }, { earlier: 0, returned: 0 }],
+  [{ orders: 2 }, { earlier: 2, returned: 0 }],
+  [{ returned: 2 }, { earlier: 0, returned: 2 }],
+  [{ orders: "3", returned: "1" }, { earlier: 0, returned: 0 }],
+  [{ orders: -3, returned: -1 }, { earlier: 0, returned: 0 }],
+  [{ orders: 2.9, returned: Number.NaN }, { earlier: 2, returned: 0 }],
+  [{}, { earlier: 0, returned: 0 }],
+  [null, { earlier: 0, returned: 0 }],
+  [undefined, { earlier: 0, returned: 0 }],
+  ["3 orders", { earlier: 0, returned: 0 }],
+  [5, { earlier: 0, returned: 0 }],
+]) {
+  test(`a history of ${JSON.stringify(history)} shows ${shown.earlier} earlier orders and ${shown.returned} not taken`, () => {
+    assert.deepEqual(format.historyOf({ history }), shown);
+  });
+}
+
+test("an order of an older bot has no history, no note and no stage, and nothing breaks", () => {
+  const old = { store: "sibotes", id: "1", name: "#1", status: "shipped", canConfirm: false, canResend: false };
+  assert.deepEqual(format.historyOf(old), { earlier: 0, returned: 0 });
+  assert.equal(format.stageLine(old, "Asia/Baku"), "");
+  assert.deepEqual(actions.orderActions(old), []);
+  assert.deepEqual(actions.bulkChoices([old], ["sibotes/1"]), []);
+  assert.deepEqual(format.historyOf({}), { earlier: 0, returned: 0 });
+});
+
+for (const [status, line] of [["shipped", "Kargoya verildi: 15 Ara 14:05"], ["delivered", "Teslim edildi: 15 Ara 14:05"], ["returned", "İade edildi: 15 Ara 14:05"]]) {
+  test(`under an order that is ${status} stands when: "${line}"`, () => {
+    assert.equal(format.stageLine({ status, stageAt: "2026-12-15T10:05:00Z" }, "Asia/Baku"), line);
+    for (const stageAt of [null, undefined, "", "soon"]) assert.equal(format.stageLine({ status, stageAt }, "Asia/Baku"), "");
+  });
+}
+
+test("the stages before the courier have no line of their own, whatever time comes with them", () => {
+  for (const status of ["awaiting", "confirmed", "cancel-requested", "queued", "undelivered", "not-sent", "cancelled", "on-hold", "constructor", "", undefined, null, 5]) {
+    assert.equal(format.stageLine({ status, stageAt: "2026-12-15T10:05:00Z" }, "Asia/Baku"), "", String(status));
+  }
+  assert.equal(format.stageLine({}, "Asia/Baku"), "");
+});
+
+test("the stage line follows the language and the reader's clock", () => {
+  const order = { status: "shipped", stageAt: "2026-12-15T10:05:00Z" };
+  assert.ok(inLanguage("az", () => format.stageLine(order, "Asia/Baku")).startsWith("Karqoya verildi: "));
+  assert.ok(inLanguage("en", () => format.stageLine(order, "Asia/Baku")).startsWith("Handed to the courier: "));
+  assert.ok(inLanguage("ru", () => format.stageLine(order, "Asia/Baku")).startsWith("Передан курьеру: "));
+  assert.ok(format.stageLine(order, "UTC").endsWith("10:05"));
+});
+
+for (const [iso, zone, text] of [
+  ["2026-12-15T10:05:00Z", "Asia/Baku", "2026-12-15 14:05"],
+  ["2026-12-15T10:05:00Z", "UTC", "2026-12-15 10:05"],
+  ["2026-12-15T10:05:59.999Z", "UTC", "2026-12-15 10:05"],
+  ["2026-12-14T20:00:00Z", "Asia/Baku", "2026-12-15 00:00"],
+  ["2026-12-14T19:59:59Z", "Asia/Baku", "2026-12-14 23:59"],
+  ["2026-01-01T00:00:00Z", "UTC", "2026-01-01 00:00"],
+  ["2026-03-08T09:07:00Z", "America/New_York", "2026-03-08 05:07"],
+]) {
+  test(`the moment ${iso} is stamped "${text}" in ${zone}`, () => {
+    assert.equal(format.stamp(iso, zone), text);
+  });
+}
+
+test("a moment that is missing or unreadable is stamped with nothing", () => {
+  for (const value of [null, undefined, "", "soon", "2026-13-45"]) assert.equal(format.stamp(value, "Asia/Baku"), "");
+  assert.match(format.stamp("2026-12-15T10:05:00Z"), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+});
+
+// ---------------------------------------------------------------------------------------------
 // Texts and languages
 // ---------------------------------------------------------------------------------------------
 
 test("every text of the section exists in all four languages with the same slots", () => {
   const slots = (text) => [...text.matchAll(/\{\d+\}/g)].map(([slot]) => slot).sort();
-  assert.ok(Object.keys(MESSAGES).length > 150);
+  assert.ok(Object.keys(MESSAGES).length > 220);
   for (const [source, translations] of Object.entries(MESSAGES)) {
     assert.equal(translations.length, 3, source);
     for (const text of translations) {
@@ -1941,8 +3347,115 @@ test("the pages talk to the bot only through the bridge's client, never by thems
   }
 });
 
-test("nothing of the section is kept in the browser: no storage, no cookies written by the page", () => {
-  for (const { file, text } of sources()) assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(text), file);
+test("nothing of a customer is kept in the browser: the only thing remembered there is which store was chosen", () => {
+  for (const { file, text } of sources()) {
+    assert.ok(!/sessionStorage|indexedDB|document\.cookie|caches\.open/.test(text), file);
+    if (/localStorage/.test(text)) assert.equal(file, "src/lib/whatsapp/stores.ts");
+  }
+  // One place reaches for the storage, under one name, and what goes in must look like a store's key.
+  const source = readFileSync(resolve("src/lib/whatsapp/stores.ts"), "utf8");
+  assert.equal(source.match(/localStorage/g).length, 2);
+  assert.equal(source.match(/\.setItem\(/g).length, 1);
+  assert.match(source, /if \(KEY\.test\(store\)\) storage\?\.setItem\(STORE_STORAGE_KEY, store\);/);
+  assert.equal(stores.STORE_STORAGE_KEY, "mithra-whatsapp-store");
+  for (const { file, text } of pages()) assert.ok(!/\.setItem\(|\.getItem\(/.test(text), file);
+});
+
+test("the store is chosen once, above the tabs, and every tab shows that same choice", () => {
+  const text = Object.fromEntries(pages().map(({ file, text: source }) => [file.split("/").at(-1), source]));
+  assert.match(text["index.tsx"], /<StoreFilter stores=\{stores\} value=\{chosen\} onChange=\{choose\} \/>\s*<div role="tablist"/);
+  assert.equal(text["index.tsx"].match(/<StoreFilter\b/g).length, 1);
+  for (const tab of ["OverviewTab", "OrdersTab", "ChatsTab"]) assert.match(text["index.tsx"], new RegExp(`<${tab} stores=\\{stores\\} store=\\{chosen\\} `), tab);
+  assert.match(text["index.tsx"], /const \[store, setStore\] = useState\(readStore\);/);
+  assert.match(text["index.tsx"], /const chosen = chosenStore\(stores, store\);/);
+  assert.match(text["index.tsx"], /saveStore\(next\);/);
+  // A chat of another store does not stay open under a store it does not belong to.
+  assert.match(text["index.tsx"], /if \(next && chat && chat\.store !== next\) setChat\(null\);/);
+  // No tab has a store choice of its own any more.
+  for (const [file, source] of Object.entries(text)) {
+    assert.ok(!/StoreSelect|onStore\b/.test(source), file);
+    if (file !== "ui.tsx") assert.ok(!/<select\b[^>]*aria-label=\{t\("Mağaza"\)\}/.test(source) && !source.includes("\"Tüm mağazalar\""), file);
+  }
+});
+
+test("the store choice works without a mouse and says what it is", () => {
+  const ui = readFileSync(resolve("src/components/whatsapp/ui.tsx"), "utf8");
+  for (const mark of [
+    'role="group" aria-label={t("Mağaza")}', "aria-pressed={!value}", "aria-pressed={value === store.key}", 'aria-haspopup="listbox"', "aria-expanded={open}", 'role="combobox"', "aria-activedescendant=",
+    'role="listbox"', 'role="option"', "aria-selected={option.key === value}", 'aria-label={t("Mağaza ara")}', '"ArrowDown"', '"ArrowUp"', '"Enter"', '"Escape"', "button.current?.focus()", "overflow-x-auto",
+  ]) assert.ok(ui.includes(mark), mark);
+  assert.match(ui, /const shape = storeFilterShape\(props\.stores\.length\);\s*if \(shape === "none"\) return null;/);
+});
+
+test("the page offers for an order only what the bot says the order takes", () => {
+  const orders = readFileSync(resolve("src/components/whatsapp/orders.tsx"), "utf8");
+  assert.match(orders, /const can = orderActions\(order\);/);
+  assert.ok(!/canConfirm|canResend/.test(orders));
+  for (const action of ["confirm", "resend"]) assert.ok(orders.includes(`can.includes("${action}")`), action);
+  assert.match(orders, /const steps = STEPS\.filter\(\(action\) => can\.includes\(action\)\);/);
+  assert.match(orders, /const STEPS = \["ship", "deliver", "return", "undo"\] as const;/);
+});
+
+test("marking a return asks first; handing over, delivering and undoing are one press", () => {
+  const orders = readFileSync(resolve("src/components/whatsapp/orders.tsx"), "utf8");
+  assert.match(orders, /\(action === "return" \? onAsk\(\{ order, action \}\) : onAct\(order, action\)\)/);
+  assert.match(orders, /const QUESTION: Record<"confirm" \| "resend" \| "return",/);
+  assert.match(orders, /danger=\{asking\.action === "return"\}/);
+  // In bulk only the confirmation asks, as it does for one order.
+  assert.match(orders, /action === "confirm" \? setAsking\(\{ order: null, action, count: [^}]+\}\) : void actOnMany\(action\)/);
+});
+
+test("while a change runs every button that changes an order waits, so a second press does nothing", () => {
+  const orders = readFileSync(resolve("src/components/whatsapp/orders.tsx"), "utf8");
+  const changing = [...orders.matchAll(/<(?:Button|IconButton)\b[^>]*onClick=\{\(\) => (?:onAsk|step|void exportAll|void actOnMany|\(action === "confirm")[^>]*>/g)].map(([tag]) => tag);
+  assert.ok(changing.length >= 8, String(changing.length));
+  for (const tag of changing) assert.match(tag, /disabled=\{(waits|busy !== null[^}]*)\}/, tag);
+});
+
+test("an order the bot says is gone leaves the list at once", () => {
+  const orders = readFileSync(resolve("src/components/whatsapp/orders.tsx"), "utf8");
+  assert.match(orders, /if \(!done\.ok && done\.code === "gone"\) setGone\(\(keys\) => \[\.\.\.keys, orderKey\(order\)\]\);/);
+  assert.match(orders, /\.filter\(\(order\) => !gone\.includes\(orderKey\(order\)\)\)/);
+});
+
+test("what is chosen belongs to one store, status and search, and to orders that are still shown", () => {
+  const orders = readFileSync(resolve("src/components/whatsapp/orders.tsx"), "utf8");
+  assert.match(orders, /const scope = `\$\{store\}\\n\$\{filter\.status\}\\n\$\{filter\.q\}`;/);
+  assert.match(orders, /const selected = settled && picked\.scope === scope \? keepShown\(picked\.keys, orders\) : \[\];/);
+  // The tab itself is left when another one is opened, and with it what was chosen.
+  assert.match(readFileSync(resolve("src/components/whatsapp/index.tsx"), "utf8"), /\{tab === "orders" && <OrdersTab /);
+});
+
+test("the bulk bar stays in the page's flow at the bottom of the window, and every box to tick has a name", () => {
+  const orders = readFileSync(resolve("src/components/whatsapp/orders.tsx"), "utf8");
+  assert.match(orders, /<section aria-label=\{t\("Toplu işlemler"\)\} className="sticky bottom-3 /);
+  assert.ok(!/\bfixed\b/.test(orders));
+  assert.equal(orders.match(/type="checkbox"/g).length, 2);
+  assert.match(orders, /type="checkbox" checked=\{selected\} aria-label=\{t\("Seç: \{0\}", \[order\.name \|\| order\.id\]\)\}/);
+  assert.match(orders, /<label [^>]*>\s*<input\s+type="checkbox"[\s\S]*?\/>\s*\{t\("Gösterilenlerin tümünü seç"\)\}\s*<\/label>/);
+});
+
+test("the export asks for the whole filter and makes its file on the page", () => {
+  const orders = readFileSync(resolve("src/components/whatsapp/orders.tsx"), "utf8");
+  assert.match(orders, /read<OrderExport>\(ask\("orders\/export", \{ store, status: filter\.status, q: filter\.q \}\)\)/);
+  assert.match(orders, /saveFile\(csvName\(store\), ordersCsv\(found\), "text\/csv;charset=utf-8"\);/);
+  assert.match(orders, /if \(answer\.data\?\.truncated === true\) toast\.warning\(/);
+  const ui = readFileSync(resolve("src/components/whatsapp/ui.tsx"), "utf8");
+  assert.match(ui, /URL\.createObjectURL\(new Blob\(\[text\], \{ type \}\)\)/);
+  assert.match(ui, /URL\.revokeObjectURL\(url\)/);
+  // The file never leaves the browser: nothing is uploaded, and no address is opened.
+  for (const { file, text } of pages()) assert.ok(!/window\.open|location\.(href|assign)|\.submit\(/.test(text), file);
+});
+
+test("the overview shows the stages only when the bot reports them, and each number opens its orders", () => {
+  const overview = readFileSync(resolve("src/components/whatsapp/overview.tsx"), "utf8");
+  assert.match(overview, /const stores = shownStores\(all, store\);/);
+  assert.match(overview, /const pipeline = pipelineOf\(stores\);/);
+  assert.match(overview, /\{pipeline && \(/);
+  for (const [value, status] of [["pipeline.awaiting", '"awaiting"'], ["pipeline.confirmed", '"confirmed"'], ["pipeline.shipped", '"shipped"'], ["pipeline.toCall", "TO_CALL"]]) {
+    assert.ok(new RegExp(`value=\\{${value.replace(".", "\\.")}\\}[^>]*onOpen=\\{\\(\\) => onOrders\\(${status}\\)\\}`).test(overview), value);
+  }
+  assert.match(readFileSync(resolve("src/components/whatsapp/index.tsx"), "utf8"), /const openOrders = \(status: OrderFilter\["status"\]\) => \{\s*setOrderFilter\(\{ status, q: "" \}\);\s*setTab\("orders"\);/);
 });
 
 test("the bot's address and the demo setting are read on the server only", () => {
@@ -1968,7 +3481,7 @@ test("costly or destructive changes ask first", () => {
   const text = Object.fromEntries(pages().map(({ file, text: source }) => [file.split("/").at(-1), source]));
   for (const [file, questions] of Object.entries({
     "overview.tsx": ["Bot kapatılsın mı?", "Bot bugünlük kapatılsın mı?", "Bot tüm mağazalarda kapatılsın mı?"],
-    "orders.tsx": ["Sipariş onaylansın mı?", "Sipariş mesajı yeniden gönderilsin mi?"],
+    "orders.tsx": ["Sipariş onaylansın mı?", "Sipariş mesajı yeniden gönderilsin mi?", "Sipariş iade edildi olarak işaretlensin mi?", "{0} sipariş onaylansın mı?"],
     "chats.tsx": ["Sipariş mesajları durdurulsun mu?", "Sipariş mesajları yeniden açılsın mı?"],
   })) {
     assert.match(text[file], /<Confirm\b/, file);
@@ -2015,4 +3528,108 @@ test("no real phone number, address or secret is written into the section or its
     const secret = new RegExp(["(sk|pk|rk)_(live|test)_", "EAA[A-Za-z0-9]{20,}", "shp" + "at_", "AIza[0-9A-Za-z_-]{20,}", "-{5}BEGIN"].join("|"));
     assert.ok(!secret.test(text), file);
   }
+});
+
+// What the bot spends: paid WhatsApp template messages and AI replies, in US dollars.
+const spend = load("spend.ts");
+const part = (messages, whatsapp, replies, ai, exact = true) => ({
+  whatsapp: { messages, amount: whatsapp, exact },
+  ai: { replies, inputTokens: replies * 1000, cachedTokens: replies * 500, outputTokens: replies * 100, amount: ai },
+  total: whatsapp === null || ai === null ? null : Math.round((whatsapp + ai) * 10_000) / 10_000,
+});
+
+test("money is written in dollars, small amounts keep their digits and an unknown amount is a dash", () => {
+  assert.equal(spend.usd(0), "$0.00");
+  assert.equal(spend.usd(0.0212), "$0.02");
+  assert.equal(spend.usd(0.004), "$0.0040");
+  assert.equal(spend.usd(0.00004), "$0.0000");
+  assert.equal(spend.usd(0.01), "$0.01");
+  assert.equal(spend.usd(12.345), "$12.35");
+  assert.equal(spend.usd(1234.5), "$1234.50");
+  for (const unknown of [null, undefined, Number.NaN, Number.POSITIVE_INFINITY, -1, "5", {}]) assert.equal(spend.usd(unknown), "—", String(unknown));
+});
+
+test("the spending of several stores is added up, and one unknown amount makes the sum unknown", () => {
+  const a = { spend: { today: part(2, 0.0424, 3, 0.0012), month: part(40, 0.848, 60, 0.024) } };
+  const b = { spend: { today: part(1, 0.0212, 0, 0, false), month: part(10, 0.212, 5, 0.002, false) } };
+  const sum = spend.spendOf([a, b]);
+  assert.deepEqual(sum.today.whatsapp, { messages: 3, amount: 0.0636, exact: false });
+  assert.deepEqual(sum.month.whatsapp, { messages: 50, amount: 1.06, exact: false });
+  assert.deepEqual([sum.month.ai.replies, sum.month.ai.amount, sum.month.ai.inputTokens, sum.month.ai.cachedTokens, sum.month.ai.outputTokens], [65, 0.026, 65000, 32500, 6500]);
+  assert.equal(sum.month.total, 1.086);
+  assert.equal(spend.spendOf([a]).month.whatsapp.exact, true);
+
+  const unpriced = { spend: { today: part(1, null, 2, null), month: part(7, null, 9, null) } };
+  const mixed = spend.spendOf([a, unpriced]);
+  assert.deepEqual([mixed.month.whatsapp.messages, mixed.month.whatsapp.amount, mixed.month.ai.replies, mixed.month.ai.amount, mixed.month.total], [47, null, 69, null, null]);
+});
+
+test("an older bot reports no spending: then nothing is shown, and a broken report counts as unknown, never as free", () => {
+  assert.equal(spend.spendOf([]), null);
+  assert.equal(spend.spendOf([{}, { spend: undefined }, { spend: null }, { spend: "soon" }]), null);
+  const broken = spend.spendOf([{ spend: {} }, { spend: { today: "x", month: { whatsapp: { messages: -3, amount: "1", exact: "yes" }, ai: null, total: Number.NaN } } }]);
+  assert.deepEqual(broken.month, { whatsapp: { messages: 0, amount: null, exact: false }, ai: { replies: 0, inputTokens: 0, cachedTokens: 0, outputTokens: 0, amount: null }, total: null });
+  // Stores without a report do not turn the others' numbers into unknown.
+  const one = spend.spendOf([{}, { spend: { today: part(1, 0.02, 1, 0.001), month: part(1, 0.02, 1, 0.001) } }]);
+  assert.equal(one.month.total, 0.021);
+});
+
+test("the budget warns from 80 percent and is over from 100; without a budget there is nothing to show", () => {
+  assert.equal(spend.budgetOf(undefined), null);
+  assert.equal(spend.budgetOf(null), null);
+  assert.equal(spend.budgetOf({ currency: "USD", monthly: null, spent: 3 }), null);
+  assert.equal(spend.budgetOf({ currency: "USD", monthly: 0, spent: 3 }), null);
+  assert.equal(spend.budgetOf({ currency: "USD", monthly: -5, spent: 3 }), null);
+  assert.deepEqual(spend.budgetOf({ currency: "USD", monthly: 25, spent: 0 }), { monthly: 25, spent: 0, percent: 0, tone: "ok" });
+  assert.deepEqual(spend.budgetOf({ currency: "USD", monthly: 25, spent: 19.99 }), { monthly: 25, spent: 19.99, percent: 79, tone: "ok" });
+  assert.deepEqual(spend.budgetOf({ currency: "USD", monthly: 25, spent: 20 }), { monthly: 25, spent: 20, percent: 80, tone: "warn" });
+  assert.equal(spend.budgetOf({ currency: "USD", monthly: 25, spent: 24.999 }).tone, "warn");
+  assert.deepEqual(spend.budgetOf({ currency: "USD", monthly: 25, spent: 25 }), { monthly: 25, spent: 25, percent: 100, tone: "bad" });
+  assert.equal(spend.budgetOf({ currency: "USD", monthly: 25, spent: 80 }).percent, 320);
+  // The bot could not price something: the budget is shown, the share is not guessed.
+  assert.deepEqual(spend.budgetOf({ currency: "USD", monthly: 25, spent: null }), { monthly: 25, spent: null, percent: null, tone: "neutral" });
+});
+
+test("the example overview reports spending per store and one budget, and the numbers add up", async () => {
+  const bot = await demo();
+  const { stores: all, budget } = (await bot.get("overview")).json;
+  assert.equal(all.length, 3);
+  for (const store of all) {
+    const { today, month } = store.spend;
+    for (const span of [today, month]) {
+      assert.equal(span.total, Math.round((span.whatsapp.amount + span.ai.amount) * 10_000) / 10_000, store.key);
+      assert.ok(span.whatsapp.messages >= 1 && span.whatsapp.amount > 0 && span.ai.amount >= 0, store.key);
+    }
+    assert.ok(month.total > today.total, store.key);
+    assert.equal(today.whatsapp.exact, false, "today's messages are still on their way in the example");
+    assert.equal(month.whatsapp.exact, true);
+  }
+  const sum = spend.spendOf(all);
+  assert.equal(budget.monthly, 25);
+  assert.equal(budget.currency, "USD");
+  assert.equal(budget.spent, sum.month.total);
+  const state = spend.budgetOf(budget);
+  assert.ok(state.percent > 0 && state.percent < 100, String(state.percent));
+  // One store's numbers are its own, smaller than all together.
+  assert.ok(spend.spendOf(stores.shownStores(all, "belviamed")).month.total < sum.month.total);
+});
+
+test("the overview shows the spending only when the bot reports it, follows the chosen store and keeps the budget for all stores", () => {
+  const overview = readFileSync(resolve("src/components/whatsapp/overview.tsx"), "utf8");
+  assert.match(overview, /const spend = spendOf\(stores\);/);
+  assert.match(overview, /const limit = budgetOf\(budget\);/);
+  assert.match(overview, /\{spend && \(/);
+  assert.match(overview, /\{limit && \(/);
+  for (const value of ["spend.month.total", "spend.month.whatsapp.amount", "spend.month.ai.amount", "limit.spent", "limit.monthly"]) assert.ok(overview.includes(`usd(${value})`), value);
+  // No amount is written without going through usd(), so an unknown one is a dash and never "null" or "$0.00".
+  assert.doesNotMatch(overview, /\{spend\.(today|month)\.[a-z.]*(amount|total)\}/);
+  assert.match(overview, /spend\.month\.total === null \? t\("Fiyat tanımlı değil"\)/);
+  assert.match(overview, /role="progressbar"[^>]*aria-valuenow=\{Math\.min\(100, limit\.percent\)\}/);
+  assert.match(readFileSync(resolve("src/components/whatsapp/index.tsx"), "utf8"), /<OverviewTab stores=\{stores\} store=\{chosen\} budget=\{data\.budget\}/);
+});
+
+test("the bridge asks the bot for nothing new to show the spending", () => {
+  // The spending comes with the overview: no new path means nothing new to let through.
+  const proxy = readFileSync(resolve("src/lib/whatsapp/proxy.ts"), "utf8");
+  assert.doesNotMatch(proxy, /spend|budget|usage/i);
 });

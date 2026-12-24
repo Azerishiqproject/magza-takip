@@ -1,12 +1,14 @@
 "use client";
 
-import { AlertTriangle, Ban, ChevronRight, CircleCheck, Clock, MailX, MessagesSquare, Power, PowerOff, ShoppingBag, Store } from "lucide-react";
+import { AlertTriangle, Ban, Bot, ChevronRight, CircleCheck, Clock, MailX, MapPin, MessageCircle, MessagesSquare, PackageCheck, PhoneCall, PiggyBank, Power, PowerOff, ShoppingBag, Store, Truck, Wallet } from "lucide-react";
 import { useState } from "react";
 import { callsForRefresh, send } from "@/lib/whatsapp/client";
-import { allProblems, dayAndClock, hoursEnds, hoursValue, powerChoices, powerLabel, totals, type PowerAction, type Tone } from "@/lib/whatsapp/format";
+import { allProblems, dayAndClock, hoursEnds, hoursValue, powerChoices, powerLabel, TO_CALL, totals, type PowerAction, type Tone } from "@/lib/whatsapp/format";
 import type { Message } from "@/lib/whatsapp/messages";
+import { budgetOf, spendOf, usd } from "@/lib/whatsapp/spend";
+import { pipelineOf, shownStores } from "@/lib/whatsapp/stores";
 import { t } from "@/lib/whatsapp/text";
-import type { Overview, PowerChange, StoreStatus } from "@/lib/whatsapp/types";
+import type { Budget, OrderFilterStatus, PowerChange, StoreStatus } from "@/lib/whatsapp/types";
 import { Button, Confirm, Empty, Pill, TEXT } from "../brand-publisher/ui";
 import { Field } from "../modal";
 import { FormDialog, Phrase, refreshAll, useBotAction } from "./ui";
@@ -34,12 +36,19 @@ const QUESTION: Record<"off" | "today" | "all", { title: Message; text: Message;
 };
 const DONE: Record<PowerAction, Message> = { on: "Bot açıldı: {0}", off: "Bot kapatıldı: {0}", today: "Bot bugünlük kapatıldı: {0}", hours: "Çalışma saatleri kaydedildi: {0}" };
 
-export function OverviewTab({ data, onWaiting, onLocked }: { data: Overview; onWaiting: () => void; onLocked: () => void }) {
-  const stores = data.stores ?? [];
+/**
+ * `store` is the store chosen for the whole section: the numbers and the cards are that store's, or every store's without one.
+ * `budget` is one for all stores together, whichever store is chosen.
+ */
+export function OverviewTab({ stores: all, store, budget, onWaiting, onOrders, onLocked }: { stores: StoreStatus[]; store: string; budget?: Budget; onWaiting: () => void; onOrders: (status: OrderFilterStatus) => void; onLocked: () => void }) {
+  const stores = shownStores(all, store);
   const { running, run } = useBotAction(onLocked);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [timing, setTiming] = useState<StoreStatus | null>(null);
   const today = totals(stores);
+  const pipeline = pipelineOf(stores);
+  const spend = spendOf(stores);
+  const limit = budgetOf(budget);
   const problems = allProblems(stores);
   const question = asking && QUESTION[asking.store ? asking.action : "all"];
 
@@ -57,7 +66,7 @@ export function OverviewTab({ data, onWaiting, onLocked }: { data: Overview; onW
 
   return (
     <div className="space-y-4">
-      <section aria-label={t("Bugün, tüm mağazalar")}>
+      <section aria-label={store && stores[0] ? t("Bugün, {0}", [stores[0].name]) : t("Bugün, tüm mağazalar")}>
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           <Tile icon={ShoppingBag} label={t("Sipariş")} value={today.orders} note={t("Bugün gelen siparişler")} />
           <Tile icon={CircleCheck} label={t("Onaylanan")} value={today.confirmed} note={t("Konumu gelen veya elle onaylanan")} tone={today.confirmed ? "ok" : "neutral"} />
@@ -66,6 +75,48 @@ export function OverviewTab({ data, onWaiting, onLocked }: { data: Overview; onW
           <Tile icon={MessagesSquare} label={t("Yanıt bekleyen müşteri")} value={today.waiting} note={t(today.waiting ? "Sohbetleri aç" : "Bekleyen müşteri yok")} tone={today.waiting ? "warn" : "neutral"} onOpen={onWaiting} wide />
         </ul>
       </section>
+
+      {pipeline && (
+        <section aria-label={t("Sipariş durumu")}>
+          <h3 className="text-[14px] font-semibold">{t("Sipariş durumu")}</h3>
+          <p className="mt-1 mb-3 text-[12px] leading-5 text-muted">{t("Şu anda hangi aşamada kaç sipariş var. Bir sayıya basınca o siparişler açılır.")}</p>
+          <ul className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <Tile icon={MapPin} label={t("Konum bekleyen")} value={pipeline.awaiting} note={t("Müşteri henüz konum göndermedi")} tone={pipeline.awaiting ? "warn" : "neutral"} onOpen={() => onOrders("awaiting")} />
+            <Tile icon={PackageCheck} label={t("Kargoya hazır")} value={pipeline.confirmed} note={t("Onaylandı, kargoya verilecek")} onOpen={() => onOrders("confirmed")} />
+            <Tile icon={Truck} label={t("Kargoda")} value={pipeline.shipped} note={t("Kuryede, teslim bekleniyor")} onOpen={() => onOrders("shipped")} />
+            <Tile icon={PhoneCall} label={t("Aranacaklar")} value={pipeline.toCall} note={t("Konum gelmedi veya mesaj ulaşmadı")} tone={pipeline.toCall ? "bad" : "neutral"} onOpen={() => onOrders(TO_CALL)} />
+          </ul>
+        </section>
+      )}
+
+      {spend && (
+        <section aria-label={t("Harcama")}>
+          <h3 className="text-[14px] font-semibold">{t("Harcama")}</h3>
+          <p className="mt-1 mb-3 text-[12px] leading-5 text-muted">{t("Bu ay ücretli WhatsApp mesajlarına ve yapay zekâ yanıtlarına giden tutar, ABD doları ile.")}</p>
+          <ul className={`grid grid-cols-2 gap-3 ${limit ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+            <Tile icon={Wallet} label={t("Bu ay")} value={usd(spend.month.total)} note={spend.month.total === null ? t("Fiyat tanımlı değil") : t("Bugün: {0}", [usd(spend.today.total)])} wide={!limit} />
+            <Tile
+              icon={MessageCircle}
+              label={t("Ücretli WhatsApp mesajları")}
+              value={usd(spend.month.whatsapp.amount)}
+              note={t(spend.month.whatsapp.amount !== null && !spend.month.whatsapp.exact ? "{0} şablon mesajı gönderildi, tutarın bir kısmı tahmini" : "{0} şablon mesajı gönderildi", [spend.month.whatsapp.messages])}
+            />
+            <Tile icon={Bot} label={t("Yapay zekâ yanıtları")} value={usd(spend.month.ai.amount)} note={t("{0} yanıt", [spend.month.ai.replies])} />
+            {limit && (
+              <li className="panel flex min-w-0 flex-col rounded-xl p-4">
+                <span className="flex items-center justify-between gap-2 text-[12px] text-muted">{t("Aylık bütçe")}<PiggyBank size={15} className="shrink-0" aria-hidden /></span>
+                <span className={`mt-2 block text-[21px] font-semibold tracking-[-.03em] tabular-nums ${TEXT[limit.tone === "ok" ? "neutral" : limit.tone]}`}>{usd(limit.spent)} <span className="text-[13px] font-medium text-muted">/ {usd(limit.monthly)}</span></span>
+                {limit.percent !== null && (
+                  <span role="progressbar" aria-label={t("Aylık bütçe")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, limit.percent)} className="mt-2 block h-1.5 overflow-hidden rounded-full bg-surface-muted">
+                    <span className={`block h-full rounded-full ${limit.tone === "bad" ? "bg-danger" : limit.tone === "warn" ? "bg-warning" : "bg-success"}`} style={{ width: `${Math.min(100, limit.percent)}%` }} />
+                  </span>
+                )}
+                <span className="mt-1.5 text-[12px] leading-5 text-muted">{limit.percent === null ? t("Fiyat tanımlı değil") : t("Tüm mağazalar birlikte, harcanan: %{0}", [limit.percent])}</span>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
 
       {problems.length > 0 ? (
         <section aria-label={t("Teknik sorunlar")} className="panel rounded-xl p-4 md:p-5">
@@ -125,7 +176,7 @@ export function OverviewTab({ data, onWaiting, onLocked }: { data: Overview; onW
   );
 }
 
-function Tile({ icon: Icon, label, value, note, tone = "neutral", onOpen, wide = false }: { icon: typeof Store; label: string; value: number; note: string; tone?: Tone; onOpen?: () => void; wide?: boolean }) {
+function Tile({ icon: Icon, label, value, note, tone = "neutral", onOpen, wide = false }: { icon: typeof Store; label: string; value: number | string; note: string; tone?: Tone; onOpen?: () => void; wide?: boolean }) {
   const body = (
     <>
       <span className="flex items-center justify-between gap-2 text-[12px] text-muted">{label}<Icon size={15} className="shrink-0" aria-hidden /></span>
@@ -188,6 +239,7 @@ function StoreCard({ store, running, onChange }: { store: StoreStatus; running: 
           </div>
         ))}
       </dl>
+      {store.spend && <p className="mt-3 text-[12px] leading-5 text-muted">{t("Bu ay harcanan: {0}", [usd(spendOf([store])?.month.total)])}</p>}
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
         {powerChoices(power).map((action) => {
           const { label, icon: Icon } = SWITCH[action];
