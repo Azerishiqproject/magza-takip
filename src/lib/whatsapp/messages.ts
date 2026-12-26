@@ -157,6 +157,7 @@ export const MESSAGES = {
   "Ürün bilgisi yok": ["Məhsul məlumatı yoxdur", "No item details", "Нет данных о товарах"],
   "Konum: {0}": ["Lokasiya: {0}", "Location: {0}", "Локация: {0}"],
   "Takip:": ["İzləmə:", "Tracking:", "Отслеживание:"],
+  "Müşterinin isteği:": ["Müştərinin istəyi:", "Customer's request:", "Пожелание клиента:"],
   "Kargoyu izle": ["Çatdırılmanı izlə", "Track the parcel", "Отследить посылку"],
   "Yeniden gönder: {0}": ["Yenidən göndər: {0}", "Send again: {0}", "Отправить ещё раз: {0}"],
   "Onayla: {0}": ["Təsdiqlə: {0}", "Confirm: {0}", "Подтвердить: {0}"],

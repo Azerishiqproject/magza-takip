@@ -294,18 +294,20 @@ function Badges({ order }: { order: Order }) {
   );
 }
 
-/** What happened to the order after it was placed: when the location came, how it travels, and the bot's own word on what went wrong. */
+/** What happened to the order after it was placed: when the location came, how it travels, what the customer asked for, and the bot's own word on what went wrong. */
 function Notes({ order }: { order: Order }) {
   const parcel = tracking(order.tracking);
   const located = order.locatedAt ? dayAndClock(order.locatedAt) : "";
   const stage = stageLine(order);
   const note = typeof order.note === "string" ? order.note.trim() : "";
-  if (!parcel && !located && !stage && !note) return null;
+  const wish = typeof order.wish === "string" ? order.wish.trim() : "";
+  if (!parcel && !located && !stage && !note && !wish) return null;
   return (
     <div className="mt-1 break-words text-[12px] leading-5 text-muted">
       {located && <p>{t("Konum: {0}", [located])}</p>}
       {stage && <p>{stage}</p>}
       {parcel && <p>{t("Takip:")} {parcel.href ? <Outside href={parcel.href}>{t("Kargoyu izle")}</Outside> : <span className="break-all text-ink">{parcel.text}</span>}</p>}
+      {wish && <p className="mt-1 text-ink">{t("Müşterinin isteği:")} <span lang="az" className="font-medium">{wish}</span></p>}
       {note && <p lang="az" className="mt-1 border-l-2 border-line-strong pl-2 text-ink">{note}</p>}
     </div>
   );

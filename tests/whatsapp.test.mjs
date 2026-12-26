@@ -1139,12 +1139,21 @@ test("the example has an order in every status the page has a name for", async (
   assert.deepEqual(Object.keys(SEEDED).sort(), [...format.ORDER_STATUSES].sort());
 });
 
+test("one example order carries what the customer asked for, the way the bot writes it down", async () => {
+  const { orders } = (await (await demo()).get("orders")).json;
+  const asked = orders.filter((order) => order.wish);
+  assert.deepEqual(asked.map((order) => [order.name, order.wish]), [["#1046", "Saat 17:00-dan sonra çatdırılsın"]]);
+  // The request is the customer's own, not a problem: the order keeps no note and stays confirmed.
+  assert.deepEqual([asked[0].note, asked[0].status], [null, "confirmed"]);
+});
+
 test("every example order says what can be done to it, whether to call, and what the customer ordered before", async () => {
   const { orders } = (await (await demo()).get("orders")).json;
   for (const order of orders) {
     assert.ok(Array.isArray(order.actions) && order.actions.every((action) => actions.ORDER_ACTIONS.includes(action)), order.name);
     assert.equal(typeof order.stale, "boolean", order.name);
     assert.ok(order.note === null || (typeof order.note === "string" && order.note.trim()), order.name);
+    assert.ok(order.wish === undefined || order.wish === null || (typeof order.wish === "string" && order.wish.trim() === order.wish && order.wish), order.name);
     assert.ok(order.stageAt === null || !Number.isNaN(Date.parse(order.stageAt)), order.name);
     assert.equal(order.history === null, order.phone === null, order.name);
     if (order.history) assert.deepEqual(Object.keys(order.history), ["orders", "delivered", "returned"], order.name);

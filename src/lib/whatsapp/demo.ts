@@ -109,7 +109,7 @@ const orders: Kept[] = [
   order("belviamed", 2017, "Günel", 6, "Təzyiqölçən × 1", "89.00 AZN", 20 * MINUTE, "awaiting", { chatId: 202 }),
   order("sibotes", 1047, "Rəşad", 2, "Saç serumu × 2", "59.80 AZN", 35 * MINUTE, "cancel-requested", { chatId: 102 }),
   order("numune", 3012, "Zaur", 13, "Ətirli şam × 2, Dekorativ yastıq üzü × 4, Keramika fincan dəsti (6 ədəd) × 1, Bambuk masa altlığı × 6", "146.50 AZN", 45 * MINUTE, "confirmed", { location: PLACE, locatedAt: ago(40 * MINUTE) }),
-  order("sibotes", 1046, "Nigar", 3, "Kollagen krem × 1, Gecə maskası × 1", "72.00 AZN", 80 * MINUTE, "confirmed", { chatId: 103, location: PLACE, locatedAt: ago(72 * MINUTE) }),
+  order("sibotes", 1046, "Nigar", 3, "Kollagen krem × 1, Gecə maskası × 1", "72.00 AZN", 80 * MINUTE, "confirmed", { chatId: 103, location: PLACE, locatedAt: ago(72 * MINUTE), wish: "Saat 17:00-dan sonra çatdırılsın" }),
   order("sibotes", 1045, "Kamran", 7, "Günəş kremi × 1", "27.50 AZN", 2 * HOUR, "undelivered", { note: "WhatsApp mesajı çatdıra bilmədi: bu nömrədə WhatsApp hesabı tapılmadı və ya nömrə müvəqqəti əlçatmazdır. Müştəriyə zəng edib sifarişi əl ilə təsdiqləyin." }),
   order("sibotes", 1044, "Elvin", 5, "Kollagen krem × 2", "98.00 AZN", 3 * HOUR, "confirmed", { chatId: 105 }),
   order("belviamed", 2016, "Orxan", 11, "Ortopedik yastıq × 2", "76.00 AZN", 4 * HOUR, "confirmed", { location: PLACE, locatedAt: ago(3.5 * HOUR) }),

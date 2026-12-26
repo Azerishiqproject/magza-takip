@@ -104,6 +104,8 @@ export type Order = {
   canResend: boolean;
   /** The bot's own sentence about why the order message did not go, or what went wrong last. */
   note?: string | null;
+  /** What the customer asked for about this order in the chat (a delivery hour, a size, a colour), written down by the bot. A bot older than this page sends none. */
+  wish?: string | null;
   /** The message arrived over 3 hours ago and no location came: somebody should call the customer. */
   stale?: boolean;
   /** null when the order has no phone number. */
