@@ -1,5 +1,18 @@
 // Turkish source messages map to Azerbaijani, English and Russian.
 export const TRANSLATIONS: Record<string, readonly [string, string, string]> = {
+  "Ofis giderleri": ["Ofis xərcləri", "Office expenses", "Офисные расходы"],
+  "Ofis gideri ekle": ["Ofis xərci əlavə et", "Add office expense", "Добавить офисный расход"],
+  "Örn. İnternet faturası": ["Məs. İnternet ödənişi", "e.g. Internet bill", "Например, оплата интернета"],
+  "Ofis giderleri tüm mağazaların genel toplamından düşülür. Tek tek mağazaların kârını etkilemez.": ["Ofis xərcləri bütün mağazaların ümumi nəticəsindən çıxılır. Ayrı-ayrı mağazaların mənfəətinə təsir etmir.", "Office expenses reduce the combined profit of all stores. They do not affect individual store profits.", "Офисные расходы вычитаются из общей прибыли всех магазинов. Они не влияют на прибыль отдельных магазинов."],
+  "Toplam gidere {0} ofis gideri dahildir.": ["Ümumi xərcə {0} ofis xərci daxildir.", "Total expenses include {0} in office costs.", "Общие расходы включают офисные расходы на сумму {0}."],
+  "Önceki gün": ["Əvvəlki gün", "Previous day", "Предыдущий день"],
+  "Sonraki gün": ["Növbəti gün", "Next day", "Следующий день"],
+  "Önceki hafta": ["Əvvəlki həftə", "Previous week", "Предыдущая неделя"],
+  "Sonraki hafta": ["Növbəti həftə", "Next week", "Следующая неделя"],
+  "Önceki ay": ["Əvvəlki ay", "Previous month", "Предыдущий месяц"],
+  "Sonraki ay": ["Növbəti ay", "Next month", "Следующий месяц"],
+  "Önceki yıl": ["Əvvəlki il", "Previous year", "Предыдущий год"],
+  "Sonraki yıl": ["Növbəti il", "Next year", "Следующий год"],
   "İthalat maliyeti": ["İdxal xərci", "Import cost", "Стоимость импорта"],
   "Çin": ["Çin", "China", "Китай"],
   "Azerbaycan": ["Azərbaycan", "Azerbaijan", "Азербайджан"],

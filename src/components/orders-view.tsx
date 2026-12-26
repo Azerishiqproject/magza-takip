@@ -6,6 +6,8 @@ import { getIntlLocale } from "@/lib/i18n";
 import { useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, CheckCircle2, Clock3, MapPin, MessageCircle, PackageCheck, Pencil, PhoneOutgoing, Plus, Search, Trash2, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { PeriodNavigation, usePeriod } from "./period-navigation";
+import { getReportRange, orderCreatedDate } from "@/lib/store-analytics";
 import { orderProductLabel } from "@/lib/order-items";
 import { calculateOrderProfitability } from "@/lib/order-profitability";
 import { OrderProductFields, submittedOrderItems } from "./order-product-fields";
@@ -13,23 +15,9 @@ import type { NewOrder, Order, OrderChanges, OrderStage, Product, Store } from "
 import { Field, Modal } from "./modal";
 
 type Filter = "active" | "completed" | "cancelled" | "all";
-type DateFilter = "all" | "today" | "week" | "month" | "custom";
+type DateFilter = "all" | "day" | "week" | "month" | "custom";
 
 const inputDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-function getDateRange(filter: DateFilter, customStart: string, customEnd: string) {
-  if (filter === "all") return null;
-  const now = new Date();
-  const end = new Date(now); end.setHours(23, 59, 59, 999);
-  const start = new Date(now); start.setHours(0, 0, 0, 0);
-  if (filter === "week") start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  if (filter === "month") start.setDate(1);
-  if (filter === "custom") {
-    if (!customStart || !customEnd) return null;
-    return [new Date(`${customStart}T00:00:00`), new Date(`${customEnd}T23:59:59.999`)] as const;
-  }
-  return [start, end] as const;
-}
 
 const steps: { stage: Exclude<OrderStage, "new">; title: string; description: string; icon: typeof Check }[] = [
   { stage: "contacted", title: "Kişiye yazıldı", description: "Müşteriyle iletişime geçildi", icon: PhoneOutgoing },
@@ -59,7 +47,8 @@ type Props = {
 export function OrdersView({ store, orders, products, costProducts = products, stores = [store], onProducts, onAdd, onStage, onEdit, onUpdate, onDelete, onComplete, onCancel }: Props) {
   const { t } = useI18n();
   const [filter, setFilter] = useState<Filter>("active");
-  const [dateFilter, setDateFilter] = useState<DateFilter>("all");
+  const navigation = usePeriod<DateFilter>("all");
+  const { period: dateFilter, setPeriod: setDateFilter, offset } = navigation;
   const [customStart, setCustomStart] = useState(() => { const date = new Date(); date.setDate(date.getDate() - 30); return inputDate(date); });
   const [customEnd, setCustomEnd] = useState(() => inputDate(new Date()));
   const [query, setQuery] = useState("");
@@ -77,14 +66,15 @@ export function OrdersView({ store, orders, products, costProducts = products, s
     cancelled: orders.filter((item) => item.status === "cancelled").length,
   }), [orders]);
 
+  const range = getReportRange(dateFilter, customStart, customEnd, [], new Date(), offset);
+  const { start, end } = range;
   const filtered = useMemo(() => orders.filter((item) => {
     const matchesFilter = filter === "all" || item.status === filter;
-    const range = getDateRange(dateFilter, customStart, customEnd);
-    const createdAt = new Date(item.createdAt);
-    const matchesDate = !range || (!Number.isNaN(createdAt.getTime()) && createdAt >= range[0] && createdAt <= range[1]);
+    const date = orderCreatedDate(item);
+    const matchesDate = dateFilter === "all" || (date && date >= start && date <= end);
     const term = query.trim().toLocaleLowerCase("tr-TR");
     return matchesFilter && matchesDate && (!term || `${item.customerName} ${item.product}`.toLocaleLowerCase("tr-TR").includes(term));
-  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [orders, filter, dateFilter, customStart, customEnd, query]);
+  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [orders, filter, dateFilter, start, end, query]);
 
   const run = async (job: () => Promise<void>) => {
     if (submissionLock.current) return;
@@ -132,10 +122,11 @@ export function OrdersView({ store, orders, products, costProducts = products, s
             {([{ id: "active", label: t("Devam eden") }, { id: "completed", label: t("Tamamlanan") }, { id: "cancelled", label: t("İptal") }, { id: "all", label: t("Tümü") }] as const).map((item) => <button key={item.id} onClick={() => setFilter(item.id)} className={`rounded-lg px-3 py-2 text-[12px] font-semibold transition ${filter === item.id ? "bg-surface-muted text-success" : "text-muted hover:text-ink"}`}>{item.label}</button>)}
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative min-w-[180px]"><CalendarDays size={15} className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-muted"/><select aria-label={t("Oluşturulma tarihi filtresi")} value={dateFilter} onChange={(event) => setDateFilter(event.target.value as DateFilter)} className="input py-2 text-[12px]" style={{ paddingLeft: "2.6rem", paddingRight: "2.25rem" }}><option value="all">{t("Tüm tarihler")}</option><option value="today">{t("Bugün oluşturulan")}</option><option value="week">{t("Bu hafta oluşturulan")}</option><option value="month">{t("Bu ay oluşturulan")}</option><option value="custom">{t("Özel tarih aralığı")}</option></select></div>
+            <div className="relative min-w-[180px]"><CalendarDays size={15} className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-muted"/><select aria-label={t("Oluşturulma tarihi filtresi")} value={dateFilter} onChange={(event) => setDateFilter(event.target.value as DateFilter)} className="input py-2 text-[12px]" style={{ paddingLeft: "2.6rem", paddingRight: "2.25rem" }}><option value="all">{t("Tüm tarihler")}</option><option value="day">{t(dateFilter === "day" && offset ? "Gün" : "Bugün oluşturulan")}</option><option value="week">{t(dateFilter === "week" && offset ? "Hafta" : "Bu hafta oluşturulan")}</option><option value="month">{t(dateFilter === "month" && offset ? "Ay" : "Bu ay oluşturulan")}</option><option value="custom">{t("Özel tarih aralığı")}</option></select></div>
             <div className="relative w-full sm:w-64"><Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-muted"/><input value={query} onChange={(event) => setQuery(event.target.value)} className="input py-2 text-[12px]" style={{ paddingLeft: "2.6rem" }} placeholder={t("Kişi veya sipariş ara...")}/></div>
           </div>
         </div>
+        <div className="mt-3 flex justify-end empty:hidden"><PeriodNavigation {...navigation} range={range}/></div>
         {dateFilter === "custom" && <div className="mt-3 flex flex-wrap items-end justify-end gap-2"><label className="text-[12px] font-semibold uppercase tracking-[.06em] text-muted">{t("Başlangıç")}<input type="date" value={customStart} max={customEnd} onChange={(event) => setCustomStart(event.target.value)} className="input mt-1 block py-2 text-[12px]"/></label><label className="text-[12px] font-semibold uppercase tracking-[.06em] text-muted">{t("Bitiş")}<input type="date" value={customEnd} min={customStart} onChange={(event) => setCustomEnd(event.target.value)} className="input mt-1 block py-2 text-[12px]"/></label></div>}
       </div>
 

@@ -654,3 +654,22 @@ test("legacy variant group mappings only persist product references and leave st
   assert.deepEqual([result.orders, result.transactions, result.products], previous);
   assert.ok(app.commits.flat().every(op => op.reference.path === "stores/s1"));
 });
+
+test("office creation and edits persist independently of stores, including after store deletion", async () => {
+  const app = harness();
+  const data = app.online({ orders: [] });
+  const expense = { storeId: "office:AZN", type: "expense", categoryId: "office-expenses", title: "İnternet", date: "2026-10-02", amount: 26.25 };
+  for (const invalid of [{ type: "income" }, { amount: -1 }, { orderId: "o1" }, { categoryId: "unknown" }, { date: "2026-02-30" }]) {
+    await assert.rejects(data.addTransaction({ ...expense, ...invalid }));
+  }
+  assert.equal(app.commits.length, 0);
+  const item = await data.addTransaction(expense);
+  assert.equal(app.commits.length, 1);
+  assert.equal(app.cloud.get("categories/office-expenses").storeId, expense.storeId);
+  assert.equal(app.cloud.has("stores/office:AZN"), false);
+  await app.render().updateTransaction(item.id, { ...expense, amount: 35.16 });
+  await app.render().deleteStore("s1");
+  assert.equal(app.cloud.get("transactions/" + item.id).amount, 35.16);
+  assert.equal(app.render().transactions[0].storeId, expense.storeId);
+  assert.equal(app.render().categories[0].storeId, expense.storeId);
+});

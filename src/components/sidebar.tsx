@@ -3,10 +3,10 @@
 import { useI18n } from "./language-provider";
 import { BrandLogo } from "./brand-logo";
 
-import { BarChart3, Boxes, Calculator, ChevronLeft, Clapperboard, LayoutDashboard, Menu, MessageCircle, PackageCheck, ReceiptText, Settings, Shapes, Store, X } from "lucide-react";
+import { BarChart3, Boxes, Building2, Calculator, ChevronLeft, Clapperboard, LayoutDashboard, Menu, MessageCircle, PackageCheck, ReceiptText, Settings, Shapes, Store, X } from "lucide-react";
 import { t as whatsApp } from "@/lib/whatsapp/text";
 
-export type View = "overview" | "products" | "import-cost" | "orders" | "transactions" | "categories" | "stores" | "publisher" | "whatsapp" | "settings";
+export type View = "overview" | "products" | "import-cost" | "orders" | "office" | "transactions" | "categories" | "stores" | "publisher" | "whatsapp" | "settings";
 
 const items = [
   { id: "overview" as const, label: "Genel bakış", icon: LayoutDashboard },
@@ -14,6 +14,7 @@ const items = [
   { id: "import-cost" as const, label: "İthalat maliyeti", icon: Calculator },
   { id: "orders" as const, label: "Siparişler", icon: PackageCheck },
   { id: "transactions" as const, label: "İşlemler", icon: ReceiptText },
+  { id: "office" as const, label: "Ofis giderleri", icon: Building2 },
   { id: "categories" as const, label: "Kategoriler", icon: Shapes },
   { id: "stores" as const, label: "Mağazalar", icon: Store },
 ];

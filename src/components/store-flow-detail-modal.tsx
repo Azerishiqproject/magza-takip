@@ -5,7 +5,7 @@ import { getDateLocale } from "@/lib/language-format";
 
 import { useEffect, useRef } from "react";
 import { format } from "date-fns";
-import { type CurrencyReport } from "@/lib/store-analytics";
+import { OFFICE, type CurrencyReport } from "@/lib/store-analytics";
 import type { Category, Store, TransactionType } from "@/lib/types";
 import { Modal } from "./modal";
 
@@ -67,7 +67,7 @@ export function StoreFlowDetailModal({ point, type, granularity, currency, store
         const category = categoryNames.get(item.categoryId);
         return <tr key={item.id} className="border-b border-line last:border-0">
           <td className="whitespace-nowrap py-3 pr-3 text-muted">{format(new Date(`${item.date}T12:00:00`), "dd.MM.yyyy")}</td>
-          <td className="py-3 pr-3 font-medium text-ink">{storeNames.get(item.storeId) ?? t("Mağaza")}</td>
+          <td className="py-3 pr-3 font-medium text-ink">{item.storeId === OFFICE.id ? t(OFFICE.name) : storeNames.get(item.storeId) ?? t("Mağaza")}</td>
           <td className="max-w-[280px] break-words py-3 pr-3"><p className="text-ink">{item.title || t("İşlem")}</p>{item.note && <p className="mt-1 leading-5 text-muted">{item.note}</p>}</td>
           <td className="py-3 pr-3 text-muted">{category?.storeId === item.storeId ? category.name : t("Kategorisiz")}</td>
           <td className={`whitespace-nowrap py-3 pr-3 text-right font-semibold ${income ? "text-success" : "text-danger"}`}>{reportMoney(item.amount, currency)}</td>

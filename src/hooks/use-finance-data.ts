@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { collection, doc, getDocs, onSnapshot, query, runTransaction, setDoc, where, writeBatch, type Transaction as FirestoreTransaction } from "firebase/firestore";
+import { DEFAULT_OFFICE_CATEGORY, OFFICE, validReportDate } from "@/lib/store-analytics";
 import { db } from "@/lib/firebase";
 import { demoCategories, demoProducts, demoStores, demoTransactions } from "@/lib/demo-data";
 import type { Category, Order, OrderChanges, OrderStage, NewOrder, Product, Store, StoreFolder, Transaction } from "@/lib/types";
@@ -164,7 +165,25 @@ export function useFinanceData() {
 
   const addTransaction = async (transaction: Omit<Transaction, "id">) => {
     const local = { ...transaction, id: crypto.randomUUID() };
-    if (!isDemo) await setDoc(doc(db, "transactions", local.id), transaction);
+    const office = transaction.storeId === OFFICE.id;
+    const category = categories.find(item => item.id === transaction.categoryId);
+    const initialize = office && !category && transaction.categoryId === DEFAULT_OFFICE_CATEGORY.id;
+    if (office && (transaction.type !== "expense" || transaction.orderId || !transaction.title.trim() ||
+      !validMoney(transaction.amount) || transaction.amount <= 0 || !validReportDate(transaction.date) ||
+      (!initialize && (category?.storeId !== OFFICE.id || category.type !== "expense")))) {
+      throw new Error("İşlem adı, tutar, tarih ve kategoriyi kontrol edin.");
+    }
+    // A fresh installation can create the ledger with its first expense. No store is required.
+    if (initialize) {
+      const { id, ...fields } = DEFAULT_OFFICE_CATEGORY;
+      if (!isDemo) {
+        const batch = writeBatch(db);
+        batch.set(doc(db, "categories", id), fields);
+        batch.set(doc(db, "transactions", local.id), transaction);
+        await batch.commit();
+      }
+      setCategories(current => [...current.filter(item => item.id !== id), DEFAULT_OFFICE_CATEGORY]);
+    } else if (!isDemo) await setDoc(doc(db, "transactions", local.id), transaction);
     setTransactions((current) => [local, ...current.filter((item) => item.id !== local.id)]);
     return local;
   };
@@ -173,7 +192,8 @@ export function useFinanceData() {
     const previous = transactions.find((item) => item.id === id);
     if (!previous) throw new Error("İşlem bulunamadı. Listeyi yenileyip tekrar deneyin.");
     const category = categories.find((item) => item.id === changes.categoryId && item.storeId === previous.storeId && item.type === changes.type);
-    if (!category || !changes.title.trim() || !Number.isFinite(changes.amount) || changes.amount <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(changes.date) || Number.isNaN(new Date(`${changes.date}T12:00:00`).getTime())) {
+    const invalidOfficeExpense = previous.storeId === OFFICE.id && (changes.type !== "expense" || !validMoney(changes.amount));
+    if (invalidOfficeExpense || !category || !changes.title.trim() || !Number.isFinite(changes.amount) || changes.amount <= 0 || !validReportDate(changes.date)) {
       throw new Error("İşlem adı, tutar, tarih ve kategoriyi kontrol edin.");
     }
     if (previous.orderId && changes.type !== previous.type) throw new Error("Siparişe bağlı işlemin türü değiştirilemez.");

@@ -272,3 +272,45 @@ test("flow details use the exact counted record when duplicate IDs have conflict
   assert.equal(group.timeline[0].income, 100);
   assert.deepEqual(group.timeline[0].transactions, [counted]);
 });
+
+test("arrows step across complete calendar periods and return to the current partial one", () => {
+  const step = (period, date, offset) => {
+    const { start, end } = getReportRange(period, "", "", [], new Date(date + "T00:15:00"), offset);
+    return [start, end];
+  };
+  assert.deepEqual(step("day", "2026-01-01", -1), ["2025-12-31", "2025-12-31"]);
+  assert.deepEqual(step("day", "2024-02-28", 1), ["2024-02-29", "2024-02-29"]);
+  assert.deepEqual(step("week", "2026-01-07", -1), ["2025-12-29", "2026-01-04"]);
+  assert.deepEqual(step("week", "2026-01-07", 0), ["2026-01-05", "2026-01-07"]);
+  assert.deepEqual(step("week", "2026-01-07", 1), ["2026-01-12", "2026-01-18"]);
+  assert.deepEqual(step("month", "2024-03-31", -1), ["2024-02-01", "2024-02-29"]);
+  assert.deepEqual(step("month", "2026-03-31", -2), ["2026-01-01", "2026-01-31"]);
+  assert.deepEqual(step("month", "2026-03-09", 0), ["2026-03-01", "2026-03-09"]);
+  assert.deepEqual(step("month", "2026-12-31", 1), ["2027-01-01", "2027-01-31"]);
+  assert.deepEqual(step("year", "2026-03-31", -1), ["2025-01-01", "2025-12-31"]);
+});
+
+test("office expenses reconcile once in the combined report and never change a store, folder or other currency", () => {
+  const { OFFICE } = loaded.exports;
+  const cat = { id: "costs", storeId: OFFICE.id, type: "expense", name: "Ofis Giderleri" };
+  const office = transaction("office1", OFFICE.id, "expense", 11.37, cat.id);
+  const records = [...transactions, office, office, { ...office, id: "income", type: "income" },
+    { ...office, id: "shipping", orderId: "1" }, { ...office, id: "oldoffice", date: "2025-01-01" }];
+  const all = key => buildStoreReports(stores, [...categories, cat], records, range, key, folders, OFFICE.name);
+  const baseline = buildStoreReports(stores, categories, transactions, range, "all", folders);
+  const [azn, eur, usd] = all("all");
+  assert.deepEqual([eur, usd], baseline.slice(1));
+  assert.equal(azn.storeCount, baseline[0].storeCount);
+  assert.equal(azn.income, baseline[0].income);
+  assert.equal(azn.expense, baseline[0].expense + 11.37);
+  assert.equal(azn.profit, baseline[0].profit - 11.37);
+  assert.deepEqual(azn.timeline[0].transactions.filter(x => x.storeId === OFFICE.id), [office]);
+  for (const key of ["byStore", "byFolder"]) {
+    assert.deepEqual(azn[key].filter(x => x.id !== OFFICE.id), baseline[0][key]);
+    assert.equal(azn[key].find(x => x.id === OFFICE.id).expense, 11.37);
+  }
+  assert.deepEqual(report([stores[0]], records), report([stores[0]]));
+  const option = reportCategoryOptions([...stores, OFFICE], [...categories, cat], records).find(x => x.name === cat.name);
+  assert.equal(all(option.key)[0].expense, 11.37);
+  assert.equal(all(option.key)[0].count, 1);
+});

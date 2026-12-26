@@ -16,9 +16,9 @@ export const profitPercent = formatPercentage;
 const ratio = (value: number | null) => value === null ? "—" : `${value.toLocaleString(getIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
 type Data = { categories: Category[]; transactions: Transaction[]; orders: Order[]; products: Product[] };
 type SettingsProps = { store: Store; categories: Category[]; onSave: (settings: ProfitSettings) => Promise<{ persisted: boolean }>; onDone: () => void };
-type Props = Data & Omit<SettingsProps, "onDone"> & { stores: Store[]; periodTransactions: Transaction[]; onSelect: (id: string) => void; open: boolean; onOpenChange: (open: boolean) => void; onProducts: () => void; periodLabel: string };
+type Props = Data & Omit<SettingsProps, "onDone"> & { stores: Store[]; periodTransactions: Transaction[]; onSelect: (id: string) => void; open: boolean; onOpenChange: (open: boolean) => void; onProducts: () => void; periodLabel: string; navigation: React.ReactNode };
 
-export function ProfitabilityPanel({ store, stores, categories, transactions, orders, products, periodTransactions, onSelect, onSave, open, onOpenChange: setOpen, onProducts, periodLabel }: Props) {
+export function ProfitabilityPanel({ store, stores, categories, transactions, orders, products, periodTransactions, onSelect, onSave, open, onOpenChange: setOpen, onProducts, periodLabel, navigation }: Props) {
   const { t, reportMoney } = useI18n();
   const [editing, setEditing] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
@@ -43,6 +43,7 @@ export function ProfitabilityPanel({ store, stores, categories, transactions, or
         {result.configured && <button onClick={() => setEditing(false)} className="mb-4 text-xs font-medium text-success">{t("← Hesaba dön")}</button>}
         <ProfitSettingsForm key={store.id} store={store} categories={categories} onSave={onSave} onDone={() => setEditing(false)}/>
       </> : <section aria-label={t("{0} ROAS sonuçları", [store.name])}>
+        <div className="mb-3 empty:hidden">{navigation}</div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><p className="text-xs leading-5 text-muted">{t("Satılan ürünlerin alış fiyatları, sipariş kargosu, paket ve seçili reklam harcaması.")}</p><button onClick={() => setEditing(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-success/25 px-3 py-2 text-xs text-ink"><Settings2 size={13}/>{t("Ayarlar")}</button></div>
         {!result.costComplete && <div className="mb-4 rounded-lg border border-warning/30 bg-warning-soft p-4 text-xs leading-6 text-warning">
           <p className="font-semibold">{t("Kâr hesabı için maliyet bilgilerini tamamlayın")}</p>

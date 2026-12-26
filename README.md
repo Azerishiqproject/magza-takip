@@ -203,3 +203,9 @@ Onaylanan mercan/turkuaz logo `public/brand/mithra-logo.png` dosyasında gerçek
 Görsel, yerleşik imagegen aracıyla onaylanan tasarım üzerinden hazırlandı. Düzenleme yönergesi: “Yalnızca beyaz arka planı ve harf/simge içlerindeki beyaz boşlukları kaldır; mercan/turkuaz simgeyi, mithra yazısını, şekilleri ve aralıkları koru; gerçek şeffaf alfa kullan.”
 
 **Ayarlar → Görünüm ve dil → Liquid Glass** anahtarı saydam cam yüzeylerini açar/kapatır. Varsayılan kapalıdır; Açık, Kum ve Gece temalarıyla bağımsız çalışır. Tercih `mithra-liquid-glass` tarayıcı anahtarında saklanır, sayfa açılmadan uygulanır ve sekmeler arasında eşitlenir. Finans verilerine yazılmaz. Saydamlığı azaltma tercihi olan cihazlarda opak yüzeyler kullanılır.
+
+### Ofis giderleri ve tarih okları
+
+**Ofis giderleri** bölümünde ortak giderler AZN olarak eklenir ve düzenlenir. Ofis, mağaza listesine veya klasörlere eklenmez. İşlemler ve kategoriler `office:AZN` kimliğiyle mevcut koleksiyonlarda saklanır. Mağazalar → Raporlar ekranında tüm mağazalar ve tüm durumlar seçiliyken ofis giderleri AZN finans toplamına bir kez girer. Mağaza ve klasör dökümlerinde ayrı satırda görünür. Mağaza seçimi daraltıldığında, durum filtresi uygulandığında veya ROAS, ürün kârı ve satış adedi hesaplanırken ofis dahil edilmez.
+
+Genel bakış, ofis, mağaza raporları, ROAS pencereleri, siparişler ve kategori detaylarında oklar bir takvim dönemi ilerler veya geri gider. Hafta pazartesi başlar. Geçmiş dönemler tam, güncel dönem bugüne kadar gösterilir. Tarihin yanındaki Bugün, Bu hafta, Bu ay veya Bu yıl düğmesi güncel döneme döner. Özel aralık ve tüm zamanlar seçimleri sabit kalır.

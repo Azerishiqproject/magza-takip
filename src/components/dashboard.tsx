@@ -5,10 +5,12 @@ import { formatPercentage } from "@/lib/language-format";
 import { getIntlLocale } from "@/lib/i18n";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { eachDayOfInterval, endOfDay, format, startOfDay, startOfMonth, startOfWeek, startOfYear, subDays } from "date-fns";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { eachDayOfInterval, format, subDays } from "date-fns";
+import { Bar, BarChart, Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Download, Layers3, Pencil, Plus, Search, TrendingUp, WalletCards, X } from "lucide-react";
 import { toast } from "sonner";
+import { DEFAULT_OFFICE_CATEGORY, OFFICE, getReportRange, validReportDate } from "@/lib/store-analytics";
+import { PeriodNavigation, rangeLabel, usePeriod } from "./period-navigation";
 import { useFinanceData } from "@/hooks/use-finance-data";
 import type { Category, Period, Store, StoreFolder, Transaction, TransactionType } from "@/lib/types";
 import { Field, Modal } from "./modal";
@@ -36,15 +38,6 @@ const monthLabels = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "
 type ChartGranularity = "day" | "month";
 type ChartPoint = { date: string; label: string; gelir: number; gider: number; granularity: ChartGranularity };
 
-function getRange(period: Period, customStart: string, customEnd: string) {
-  const now = new Date();
-  if (period === "day") return [startOfDay(now), endOfDay(now)];
-  if (period === "week") return [startOfWeek(now, { weekStartsOn: 1 }), endOfDay(now)];
-  if (period === "year") return [startOfYear(now), endOfDay(now)];
-  if (period === "custom" && customStart && customEnd) return [startOfDay(new Date(`${customStart}T12:00:00`)), endOfDay(new Date(`${customEnd}T12:00:00`))];
-  return [startOfMonth(now), endOfDay(now)];
-}
-
 export function Dashboard() {
   const { t, shortDate } = useI18n();
   const { stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder } = useFinanceData();
@@ -63,9 +56,10 @@ export function Dashboard() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roasOpen, setRoasOpen] = useState(false);
   const [activeStoreId, setActiveStoreId] = useState(stores[0]?.id ?? "");
-  const [period, setPeriod] = useState<Period>("month");
-  const [customStart, setCustomStart] = useState(subDays(new Date(), 30).toISOString().slice(0, 10));
-  const [customEnd, setCustomEnd] = useState(new Date().toISOString().slice(0, 10));
+  const navigation = usePeriod<Period>("month");
+  const { period, setPeriod, offset } = navigation;
+  const [customStart, setCustomStart] = useState(format(subDays(new Date(), 30), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(format(new Date(), "yyyy-MM-dd"));
   const [storePicker, setStorePicker] = useState(false);
   const [modal, setModal] = useState<"transaction" | "store" | "category" | null>(null);
   const [transactionType, setTransactionType] = useState<TransactionType>("income");
@@ -75,15 +69,18 @@ export function Dashboard() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const activeStore = stores.find((store) => store.id === activeStoreId) ?? stores[0];
 
+  const office = view === "office";
+  const ledger = office ? OFFICE : activeStore;
+  const range = getReportRange(period, customStart, customEnd, [], new Date(), offset);
+  const { start, end, error } = range;
   const periodTransactions = useMemo(() => {
-    const [rangeStart, rangeEnd] = getRange(period, customStart, customEnd);
-    return [...new Map(transactions.filter((item) => {
-      const date = new Date(`${item.date}T12:00:00`);
-      return date >= rangeStart && date <= rangeEnd;
-    }).map((item) => [item.id, item])).values()];
-  }, [transactions, period, customStart, customEnd]);
-  const storeTransactions = useMemo(() => periodTransactions.filter((item) => item.storeId === activeStore?.id), [periodTransactions, activeStore?.id]);
-  const storeCategories = categories.filter((category) => category.storeId === activeStore?.id);
+    if (error) return [];
+    return [...new Map(transactions.filter(item => item.date >= start && item.date <= end && validReportDate(item.date))
+      .map(item => [item.id, item])).values()];
+  }, [transactions, start, end, error]);
+  const storeTransactions = useMemo(() => periodTransactions.filter(item => item.storeId === ledger?.id), [periodTransactions, ledger?.id]);
+  const storeCategories = categories.filter(category => category.storeId === ledger?.id && (!office || category.type === "expense"));
+  if (office && !storeCategories.length) storeCategories.push(DEFAULT_OFFICE_CATEGORY);
 
   const totalIncome = storeTransactions.filter((item) => item.type === "income").reduce((sum, item) => sum + item.amount, 0);
   const totalExpense = storeTransactions.filter((item) => item.type === "expense").reduce((sum, item) => sum + item.amount, 0);
@@ -93,9 +90,9 @@ export function Dashboard() {
   const chartData = useMemo(() => {
     const granularity: ChartGranularity = "day";
     const groups = new Map<string, ChartPoint>();
-    const [chartStart, chartEnd] = getRange(period, customStart, customEnd);
+    if (error) return [];
 
-    eachDayOfInterval({ start: chartStart, end: chartEnd }).forEach((date) => {
+    eachDayOfInterval({ start: new Date(`${start}T12:00:00`), end: new Date(`${end}T12:00:00`) }).forEach((date) => {
       const key = format(date, "yyyy-MM-dd");
       groups.set(key, { date: key, label: shortDate(key), gelir: 0, gider: 0, granularity });
     });
@@ -107,7 +104,15 @@ export function Dashboard() {
       groups.set(key, current);
     });
     return Array.from(groups.values()).sort((a, b) => a.date.localeCompare(b.date));
-  }, [storeTransactions, period, customStart, customEnd, shortDate]);
+  }, [storeTransactions, start, end, error, shortDate]);
+
+  const arrows = <PeriodNavigation {...navigation} range={range}/>;
+  const periodControls = <>
+    <div className="grid w-full grid-cols-5 rounded-lg border border-line bg-surface p-1 sm:flex sm:w-auto">{PERIODS.map((item) => <button key={item.id} aria-pressed={period === item.id} onClick={() => setPeriod(item.id)} className={`rounded-lg px-2 py-1.5 text-[12px] font-semibold transition sm:px-3 ${period === item.id ? "bg-surface-muted text-success" : "text-muted hover:text-ink"}`}>{t(item.id === "day" && period === "day" && offset ? "Gün" : item.label)}</button>)}</div>
+    {period === "custom" && <div className="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-lg border border-line bg-surface p-1.5"><CalendarDays size={13} className="ml-1 shrink-0 text-muted" /><input type="date" aria-label={t("Başlangıç")} max={customEnd || undefined} value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="min-w-[108px] bg-transparent text-[12px] text-muted outline-none" /><span className="text-muted">—</span><input type="date" aria-label={t("Bitiş")} min={customStart || undefined} value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="min-w-[108px] bg-transparent text-[12px] text-muted outline-none" /></div>}
+    {arrows}
+    {error && <p role="alert" className="text-xs text-danger">{t(error)}</p>}
+  </>;
 
   const openTransaction = (type: TransactionType) => { setEditingTransaction(null); setTransactionType(type); setModal("transaction"); };
   const editTransaction = (transaction: Transaction) => { setEditingTransaction(transaction); setTransactionType(transaction.type); setModal("transaction"); };
@@ -117,16 +122,18 @@ export function Dashboard() {
       <Sidebar view={view} setView={setView} open={mobileOpen} onClose={() => setMobileOpen(false)} />
       <div className="min-w-0 max-w-full flex-1 overflow-x-clip">
         <header className="glass-surface sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-surface px-4 md:px-6">
-          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><div className="mb-0.5 lg:hidden"><BrandLogo className="w-[72px]"/></div><p className="hidden text-[12px] uppercase tracking-[.06em] text-muted lg:block">{view === "publisher" || view === "whatsapp" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : view === "products" ? t("Ürünler ve stok") : view === "import-cost" ? t("İthalat maliyeti") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : view === "whatsapp" ? whatsApp("WhatsApp Siparişleri") : t("Mağazalar")}</h1></div></div>
+          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><div className="mb-0.5 lg:hidden"><BrandLogo className="w-[72px]"/></div><p className="hidden text-[12px] uppercase tracking-[.06em] text-muted lg:block">{view === "publisher" || view === "whatsapp" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : office ? t(OFFICE.name) : view === "products" ? t("Ürünler ve stok") : view === "import-cost" ? t("İthalat maliyeti") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : view === "whatsapp" ? whatsApp("WhatsApp Siparişleri") : t("Mağazalar")}</h1></div></div>
           <div className="flex items-center gap-2">
             {isDemo && <span className="hidden rounded-full border border-line-strong bg-success-soft px-2.5 py-1 text-[12px] font-semibold text-success sm:block">{t("DEMO VERİSİ")}</span>}
-            {view !== "publisher" && view !== "whatsapp" && !isImportCost && <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}
+            {!office && view !== "publisher" && view !== "whatsapp" && !isImportCost && <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}
 
           </div>
         </header>
 
         <div className="mx-auto max-w-[1500px] p-4 md:p-6">
-          {activeStore && view === "overview" && <Overview insightCard={<OverviewInsightCard stores={stores} products={products} orders={orders} store={activeStore} categories={categories} transactions={storeTransactions} onOpenRoas={() => setRoasOpen(true)}/>} profitabilityPanel={<ProfitabilityPanel products={products} onProducts={() => { setRoasOpen(false); setView("products"); }} periodLabel={`${format(getRange(period, customStart, customEnd)[0], "dd.MM.yyyy")} – ${format(getRange(period, customStart, customEnd)[1], "dd.MM.yyyy")}`} orders={orders} open={roasOpen} onOpenChange={setRoasOpen} store={activeStore} stores={stores} categories={categories} transactions={storeTransactions} periodTransactions={periodTransactions} onSelect={setActiveStoreId} onSave={(profitSettings) => updateStore(activeStore.id, { profitSettings })}/>} activeStore={activeStore} period={period} setPeriod={setPeriod} customStart={customStart} customEnd={customEnd} setCustomStart={setCustomStart} setCustomEnd={setCustomEnd} totalIncome={totalIncome} totalExpense={totalExpense} profit={profit} margin={margin} chartData={chartData} transactions={storeTransactions} categories={storeCategories} openTransaction={openTransaction} onEditTransaction={editTransaction} onChartSelect={(date, type, granularity) => setChartDetail({ date, type, granularity })} />}
+          {activeStore && view === "overview" && <Overview insightCard={<OverviewInsightCard stores={stores} products={products} orders={orders} store={activeStore} categories={categories} transactions={storeTransactions} onOpenRoas={() => setRoasOpen(true)}/>} profitabilityPanel={<ProfitabilityPanel products={products} onProducts={() => { setRoasOpen(false); setView("products"); }} periodLabel={error ? t(error) : rangeLabel(range)} navigation={arrows} orders={orders} open={roasOpen} onOpenChange={setRoasOpen} store={activeStore} stores={stores} categories={categories} transactions={storeTransactions} periodTransactions={periodTransactions} onSelect={setActiveStoreId} onSave={(profitSettings) => updateStore(activeStore.id, { profitSettings })}/>} activeStore={activeStore} periodControls={periodControls} totalIncome={totalIncome} totalExpense={totalExpense} profit={profit} margin={margin} chartData={chartData} transactions={storeTransactions} categories={storeCategories} openTransaction={openTransaction} onEditTransaction={editTransaction} onChartSelect={(date, type, granularity) => setChartDetail({ date, type, granularity })} />}
+          {office && <OfficeExpenses controls={periodControls} transactions={storeTransactions} categories={storeCategories}
+            chartData={chartData} onAdd={() => openTransaction("expense")} onEdit={editTransaction} />}
           {activeStore && view === "products" && <ProductsView key={activeStore.id} store={activeStore} stores={stores} allProducts={products} products={products.filter((item) => item.storeId === activeStore.id)} onAdd={addProduct} onUpdate={updateProduct} onStock={adjustStock}/>}
           {isImportCost && <ImportCostView />}
           {activeStore && view === "orders" && <OrdersView stores={stores} costProducts={products} products={products.filter((item) => item.storeId === activeStore.id)} onProducts={() => setView("products")} key={activeStore.id} store={activeStore} orders={orders.filter((item) => item.storeId === activeStore.id)} onAdd={addOrder} onStage={updateOrderStage} onEdit={editOrderDetails} onUpdate={updateOrder} onDelete={deleteOrder} onComplete={completeOrder} onCancel={cancelOrder} />}
@@ -137,11 +144,11 @@ export function Dashboard() {
           {view === "settings" && <AppearanceSettings/>}
           {view === "publisher" && <BrandPublisherView />}
           {view === "whatsapp" && <WhatsAppView />}
-          {!activeStore && !isImportCost && view !== "stores" && view !== "settings" && view !== "publisher" && view !== "whatsapp" && <div className="panel rounded-xl p-10 text-center"><h2 className="text-[18px] font-semibold">{t("Henüz mağaza yok")}</h2><p className="mt-2 text-[12px] text-muted">{t("Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.")}</p><button onClick={() => setModal("store")} className="mt-5 rounded-lg bg-accent px-4 py-3 text-[12px] font-bold text-on-accent">{t("Mağaza oluştur")}</button></div>}
+          {!activeStore && !office && !isImportCost && view !== "stores" && view !== "settings" && view !== "publisher" && view !== "whatsapp" && <div className="panel rounded-xl p-10 text-center"><h2 className="text-[18px] font-semibold">{t("Henüz mağaza yok")}</h2><p className="mt-2 text-[12px] text-muted">{t("Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.")}</p><button onClick={() => setModal("store")} className="mt-5 rounded-lg bg-accent px-4 py-3 text-[12px] font-bold text-on-accent">{t("Mağaza oluştur")}</button></div>}
         </div>
       </div>
 
-      {activeStore && modal === "transaction" && <TransactionModal key={editingTransaction?.id ?? "new"} open onClose={() => { setModal(null); setEditingTransaction(null); }} transaction={editingTransaction} type={transactionType} setType={setTransactionType} store={activeStore} categories={storeCategories} onSubmit={async (data) => {
+      {ledger && modal === "transaction" && <TransactionModal key={editingTransaction?.id ?? "new"} open onClose={() => { setModal(null); setEditingTransaction(null); }} transaction={editingTransaction} type={transactionType} setType={setTransactionType} store={ledger} categories={storeCategories} onSubmit={async (data) => {
         if (editingTransaction) {
           const result = await updateTransaction(editingTransaction.id, data);
           if (result.persisted) toast.success(t("İşlem güncellendi"));
@@ -161,13 +168,55 @@ export function Dashboard() {
   );
 }
 
-function Overview(props: { insightCard: ReactNode; profitabilityPanel: ReactNode; activeStore: Store; period: Period; setPeriod: (p: Period) => void; customStart: string; customEnd: string; setCustomStart: (v: string) => void; setCustomEnd: (v: string) => void; totalIncome: number; totalExpense: number; profit: number; margin: number; chartData: ChartPoint[]; transactions: import("@/lib/types").Transaction[]; categories: Category[]; openTransaction: (type: TransactionType) => void; onEditTransaction: (transaction: Transaction) => void; onChartSelect: (date: string, type: TransactionType, granularity: ChartGranularity) => void }) {
-  const { t, money } = useI18n();
+function OfficeExpenses({ controls, transactions, categories, chartData, onAdd, onEdit }: {
+  controls: ReactNode; transactions: Transaction[]; categories: Category[]; chartData: ChartPoint[];
+  onAdd: () => void; onEdit: (item: Transaction) => void;
+}) {
+  const { t, reportMoney } = useI18n();
+  const amount = (value: number) => reportMoney(value, OFFICE.currency);
+  const total = transactions.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100;
+  return <>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-xl font-semibold">{t(OFFICE.name)}</h2>
+        <p className="mt-1 max-w-xl text-xs leading-5 text-muted">{t("Ofis giderleri tüm mağazaların genel toplamından düşülür. Tek tek mağazaların kârını etkilemez.")}</p>
+      </div>
+      <button type="button" onClick={onAdd} className="flex items-center gap-2 rounded-lg bg-accent px-4 py-3 text-xs font-bold text-on-accent">
+        <Plus size={15}/>{t("Ofis gideri ekle")}
+      </button>
+    </div>
+    <div className="mb-4 flex flex-wrap items-center gap-2">{controls}</div>
+    <section className="panel rounded-xl p-4 md:p-5">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted">
+        <span>{t("Seçili dönemin giderleri")}</span><span>{t("{0} gider kaydı", [transactions.length])}</span>
+      </div>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{amount(total)}</p>
+      {transactions.length > 0 && <div className="mt-5 h-48">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ left: -12, right: 8 }}>
+            <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false}/>
+            <XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={25} tick={{ fill: "var(--muted)", fontSize: 11 }}/>
+            <YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 11 }}/>
+            <Tooltip formatter={value => amount(Number(value))} contentStyle={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 10, fontSize: 12 }} cursor={{ fill: "var(--line)" }}/>
+            <Bar name={t(OFFICE.name)} dataKey="gider" maxBarSize={48} radius={[4,4,0,0]} fill="var(--danger)" isAnimationActive={false}/>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>}
+    </section>
+    <section className="panel mt-3 rounded-xl p-4 md:p-5">
+      <h3 className="text-sm font-semibold">{t("İşlemler")}</h3>
+      <TransactionTable transactions={transactions.slice().sort((a,b) => b.date.localeCompare(a.date))} categories={categories} store={OFFICE} onEdit={onEdit}/>
+    </section>
+  </>;
+}
+
+function Overview(props: { insightCard: ReactNode; profitabilityPanel: ReactNode; activeStore: Store; periodControls: ReactNode; totalIncome: number; totalExpense: number; profit: number; margin: number; chartData: ChartPoint[]; transactions: import("@/lib/types").Transaction[]; categories: Category[]; openTransaction: (type: TransactionType) => void; onEditTransaction: (transaction: Transaction) => void; onChartSelect: (date: string, type: TransactionType, granularity: ChartGranularity) => void }) {
+  const { t, reportMoney: money } = useI18n();
   const { activeStore: store } = props;
   return <>
     <div className="mb-5 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
       <div><div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-accent" /><p className="text-[12px] font-medium text-muted">{t("Finansal durum güncel")}</p></div><h2 className="mt-2 text-[20px] font-semibold tracking-[-.03em]">{t("Merhaba, Mithra ekibi")}</h2><p className="mt-1 text-[12px] text-muted">{store.name} {t(" mağazasının performans özeti.")}</p></div>
-      <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto"><div className="grid w-full grid-cols-5 rounded-lg border border-line bg-surface p-1 sm:flex sm:w-auto">{PERIODS.map((item) => <button key={item.id} onClick={() => props.setPeriod(item.id)} className={`rounded-lg px-2 py-1.5 text-[12px] font-semibold transition sm:px-3 ${props.period === item.id ? "bg-surface-muted text-success" : "text-muted hover:text-ink"}`}>{t(item.label)}</button>)}</div>{props.period === "custom" && <div className="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-lg border border-line bg-surface p-1.5"><CalendarDays size={13} className="ml-1 shrink-0 text-muted" /><input type="date" value={props.customStart} onChange={(e) => props.setCustomStart(e.target.value)} className="min-w-[108px] bg-transparent text-[12px] text-muted outline-none" /><span className="text-muted">—</span><input type="date" value={props.customEnd} onChange={(e) => props.setCustomEnd(e.target.value)} className="min-w-[108px] bg-transparent text-[12px] text-muted outline-none" /></div>}<button onClick={() => props.openTransaction("expense")} className="rounded-lg border border-line bg-surface-muted px-3.5 py-2 text-[12px] font-semibold text-ink hover:border-line-strong">{t("Gider ekle")}</button><button onClick={() => props.openTransaction("income")} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-[12px] font-bold text-on-accent hover:bg-accent"><Plus size={14} />{t("Gelir ekle")}</button></div>
+      <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto">{props.periodControls}<button onClick={() => props.openTransaction("expense")} className="rounded-lg border border-line bg-surface-muted px-3.5 py-2 text-[12px] font-semibold text-ink hover:border-line-strong">{t("Gider ekle")}</button><button onClick={() => props.openTransaction("income")} className="flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-[12px] font-bold text-on-accent hover:bg-accent"><Plus size={14} />{t("Gelir ekle")}</button></div>
     </div>
     {props.profitabilityPanel}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -177,7 +226,7 @@ function Overview(props: { insightCard: ReactNode; profitabilityPanel: ReactNode
       <Metric title={t("Kayıt marjı")} value={formatPercentage(props.margin, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} note={t("Gelire göre net marj")} icon={WalletCards} tone="amber" />
     </div>
     <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(320px,.7fr)]">
-      <section className="panel min-h-[360px] rounded-xl p-4 md:p-5"><SectionTitle title={t("Gelir ve gider akışı")} subtitle={t("Günün üzerine gelin, gelir veya gider noktasına tıklayın")} action={<button className="flex items-center gap-1.5 text-[12px] text-muted"><Download size={12} />{t("Dışa aktar")}</button>} /><div className="mt-5 h-[278px]"><ResponsiveContainer width="100%" height="100%"><AreaChart data={props.chartData} margin={{ left: -24, right: 4, top: 10 }}><defs><linearGradient id="income" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--success)" stopOpacity={.28}/><stop offset="95%" stopColor="var(--success)" stopOpacity={0}/></linearGradient><linearGradient id="expense" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--danger)" stopOpacity={.12}/><stop offset="95%" stopColor="var(--danger)" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false}/><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 11 }} minTickGap={25}/><YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(v) => `${Math.round(v/1000)}K`}/><Tooltip content={({ active, payload }) => { const point = payload?.[0]?.payload as ChartPoint | undefined; if (!active || !point) return null; const pointItems = props.transactions.filter(item => point.granularity === "month" ? item.date.startsWith(point.date) : item.date === point.date); return <div className="min-w-[190px] rounded-lg border border-line bg-surface p-3 shadow-2xl"><p className="text-[12px] font-semibold text-ink">{point.label} {t(" özeti")}</p><div className="mt-2.5 space-y-2"><div className="flex items-center justify-between gap-5"><span className="text-[12px] text-success">{t("Gelir")} · {pointItems.filter(item => item.type === "income").length} {t(" kayıt")}</span><strong className="text-[12px] text-success">{money(point.gelir, store.currency)}</strong></div><div className="flex items-center justify-between gap-5"><span className="text-[12px] text-danger">{t("Gider")} · {pointItems.filter(item => item.type === "expense").length} {t(" kayıt")}</span><strong className="text-[12px] text-danger">{money(point.gider, store.currency)}</strong></div></div><p className="mt-2.5 border-t border-line pt-2 text-[12px] text-muted">{t("Detay için renkli noktaya tıklayın")}</p></div>; }}/><Area type="monotone" dataKey="gelir" stroke="var(--success)" strokeWidth={2} fill="url(#income)" activeDot={(dotProps) => <ClickableDot {...dotProps} color="var(--success)" onSelect={(date, granularity) => props.onChartSelect(date, "income", granularity)} />} /><Area type="monotone" dataKey="gider" stroke="var(--danger)" strokeWidth={1.5} fill="url(#expense)" activeDot={(dotProps) => <ClickableDot {...dotProps} color="var(--danger)" onSelect={(date, granularity) => props.onChartSelect(date, "expense", granularity)} />} /></AreaChart></ResponsiveContainer></div></section>
+      <section className="panel min-h-[360px] rounded-xl p-4 md:p-5"><SectionTitle title={t("Gelir ve gider akışı")} subtitle={t("Günün üzerine gelin, gelir veya gider noktasına tıklayın")} action={<button className="flex items-center gap-1.5 text-[12px] text-muted"><Download size={12} />{t("Dışa aktar")}</button>} /><div className="mt-5 h-[278px]"><ResponsiveContainer width="100%" height="100%"><AreaChart data={props.chartData} margin={{ left: -24, right: 4, top: 10 }}><defs><linearGradient id="income" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--success)" stopOpacity={.28}/><stop offset="95%" stopColor="var(--success)" stopOpacity={0}/></linearGradient><linearGradient id="expense" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--danger)" stopOpacity={.12}/><stop offset="95%" stopColor="var(--danger)" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false}/><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 11 }} minTickGap={25}/><YAxis axisLine={false} tickLine={false} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={v => Intl.NumberFormat(getIntlLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(v)}/><Tooltip content={({ active, payload }) => { const point = payload?.[0]?.payload as ChartPoint | undefined; if (!active || !point) return null; const pointItems = props.transactions.filter(item => point.granularity === "month" ? item.date.startsWith(point.date) : item.date === point.date); return <div className="min-w-[190px] rounded-lg border border-line bg-surface p-3 shadow-2xl"><p className="text-[12px] font-semibold text-ink">{point.label} {t(" özeti")}</p><div className="mt-2.5 space-y-2"><div className="flex items-center justify-between gap-5"><span className="text-[12px] text-success">{t("Gelir")} · {pointItems.filter(item => item.type === "income").length} {t(" kayıt")}</span><strong className="text-[12px] text-success">{money(point.gelir, store.currency)}</strong></div><div className="flex items-center justify-between gap-5"><span className="text-[12px] text-danger">{t("Gider")} · {pointItems.filter(item => item.type === "expense").length} {t(" kayıt")}</span><strong className="text-[12px] text-danger">{money(point.gider, store.currency)}</strong></div></div><p className="mt-2.5 border-t border-line pt-2 text-[12px] text-muted">{t("Detay için renkli noktaya tıklayın")}</p></div>; }}/><Area type="monotone" dataKey="gelir" isAnimationActive={false} dot={props.chartData.length === 1 ? { r: 4, fill: "var(--success)" } : false} stroke="var(--success)" strokeWidth={2} fill="url(#income)" activeDot={(dotProps) => <ClickableDot {...dotProps} color="var(--success)" onSelect={(date, granularity) => props.onChartSelect(date, "income", granularity)} />} /><Area type="monotone" dataKey="gider" isAnimationActive={false} dot={props.chartData.length === 1 ? { r: 4, fill: "var(--danger)" } : false} stroke="var(--danger)" strokeWidth={1.5} fill="url(#expense)" activeDot={(dotProps) => <ClickableDot {...dotProps} color="var(--danger)" onSelect={(date, granularity) => props.onChartSelect(date, "expense", granularity)} />} /></AreaChart></ResponsiveContainer></div></section>
       {props.insightCard}
     </div>
     <section className="panel mt-3 rounded-xl p-4 md:p-5"><SectionTitle title={t("Son hareketler")} subtitle={t("Seçili dönemin en güncel kayıtları")} action={<button className="text-[12px] font-semibold text-success">{t("Tümünü gör")}</button>} /><TransactionTable transactions={props.transactions.slice().sort((a,b) => b.date.localeCompare(a.date)).slice(0, 7)} categories={props.categories} store={store} onEdit={props.onEditTransaction} /></section>
@@ -198,13 +247,13 @@ function Metric({ title, value, note, icon: Icon, tone }: { title: string; value
 
 function SectionTitle({ title, subtitle, action }: { title: string; subtitle: string; action?: React.ReactNode }) { return <div className="flex items-start justify-between"><div><h3 className="text-[12px] font-semibold">{title}</h3><p className="mt-1 text-[12px] text-muted">{subtitle}</p></div>{action}</div>; }
 
-function TransactionTable({ transactions, categories, store, onEdit }: { transactions: Transaction[]; categories: Category[]; store: Store; onEdit: (transaction: Transaction) => void }) {
-  const { t, money, shortDate } = useI18n();
+function TransactionTable({ transactions, categories, store, onEdit }: { transactions: Transaction[]; categories: Category[]; store: Pick<Store, "currency">; onEdit: (transaction: Transaction) => void }) {
+  const { t, reportMoney: money, shortDate } = useI18n();
   return <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[650px] border-collapse"><thead><tr className="border-b border-line text-left text-[12px] uppercase tracking-[.06em] text-muted"><th className="pb-2.5 font-semibold">{t("İşlem")}</th><th className="pb-2.5 font-semibold">{t("Kategori")}</th><th className="pb-2.5 font-semibold">{t("Tarih")}</th><th className="pb-2.5 text-right font-semibold">{t("Tutar")}</th><th className="w-24 pb-2.5 text-right font-semibold">{t("Düzenle")}</th></tr></thead><tbody>{transactions.map((item) => { const category = categories.find(c => c.id === item.categoryId); return <tr key={item.id} className="border-b border-line last:border-0"><td className="py-3"><div className="flex items-center gap-2.5"><span className={`grid h-7 w-7 place-items-center rounded-lg ${item.type === "income" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>{item.type === "income" ? <ArrowUpRight size={13}/> : <ArrowDownRight size={13}/>}</span><div><p className="max-w-[280px] truncate text-[12px] font-medium">{item.title}</p><p className="mt-0.5 text-[12px] text-muted">{item.note || t("Manuel kayıt")}</p></div></div></td><td className="py-3"><span className="rounded-md bg-ink/[.035] px-2 py-1 text-[12px] text-muted">{category?.name || t("Kategorisiz")}</span></td><td className="py-3 text-[12px] text-muted">{shortDate(item.date)}</td><td className={`py-3 text-right text-[12px] font-semibold ${item.type === "income" ? "text-success" : "text-danger"}`}>{item.type === "income" ? "+" : "−"}{money(item.amount, store.currency)}</td><td className="py-3 text-right"><button type="button" onClick={() => onEdit(item)} aria-label={t("{0} işlemini düzenle", [item.title])} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[12px] text-muted transition hover:border-line-strong hover:bg-ink/[.04] hover:text-ink"><Pencil size={12}/><span>{t("Düzenle")}</span></button></td></tr>; })}{!transactions.length && <tr><td colSpan={5} className="py-14 text-center text-[12px] text-muted">{t("Bu dönem için kayıt bulunmuyor.")}</td></tr>}</tbody></table></div>;
 }
 
 function ChartDetailDrawer({ detail, onClose, transactions, categories, store }: { detail: { date: string; type: TransactionType; granularity: ChartGranularity } | null; onClose: () => void; transactions: import("@/lib/types").Transaction[]; categories: Category[]; store: Store }) {
-  const { t, money } = useI18n();
+  const { t, reportMoney: money } = useI18n();
   if (!detail) return null;
   const items = transactions.filter((item) => (detail.granularity === "month" ? item.date.startsWith(detail.date) : item.date === detail.date) && item.type === detail.type);
   const total = items.reduce((sum, item) => sum + item.amount, 0);
@@ -216,23 +265,22 @@ type CategoryFilter = "all" | "day" | "week" | "month" | "year";
 
 function CategoryDetailDrawer({ category, onClose, transactions, store }: { category: Category | null; onClose: () => void; transactions: import("@/lib/types").Transaction[]; store: Store }) {
   const { t, money, shortDate } = useI18n();
-  const [filter, setFilter] = useState<CategoryFilter>("all");
+  const navigation = usePeriod<CategoryFilter>("all");
+  const { period: filter, setPeriod: setFilter, offset } = navigation;
   const [query, setQuery] = useState("");
   if (!category) return null;
 
-  const now = new Date();
+  const range = getReportRange(filter, "", "", [], new Date(), offset);
   const filtered = transactions.filter((item) => {
     if (item.categoryId !== category.id) return false;
     const matchesQuery = `${item.title} ${item.note ?? ""}`.toLocaleLowerCase("tr-TR").includes(query.trim().toLocaleLowerCase("tr-TR"));
     if (!matchesQuery || filter === "all") return matchesQuery;
-    const itemDate = new Date(`${item.date}T12:00:00`);
-    const starts = { day: startOfDay(now), week: startOfWeek(now, { weekStartsOn: 1 }), month: startOfMonth(now), year: startOfYear(now) };
-    return itemDate >= starts[filter] && itemDate <= endOfDay(now);
+    return item.date >= range.start && item.date <= range.end;
   }).sort((a, b) => b.date.localeCompare(a.date));
   const total = filtered.reduce((sum, item) => sum + item.amount, 0);
-  const filters: { id: CategoryFilter; label: string }[] = [{ id: "all", label: t("Tümü") }, { id: "day", label: t("Bugün") }, { id: "week", label: t("Hafta") }, { id: "month", label: t("Ay") }, { id: "year", label: t("Yıl") }];
+  const filters: { id: CategoryFilter; label: string }[] = [{ id: "all", label: t("Tümü") }, { id: "day", label: t(filter === "day" && offset ? "Gün" : "Bugün") }, { id: "week", label: t("Hafta") }, { id: "month", label: t("Ay") }, { id: "year", label: t("Yıl") }];
 
-  return <div className="fixed inset-0 z-50 bg-black/55" onMouseDown={onClose}><aside className="absolute inset-y-0 right-0 flex w-full max-w-[470px] flex-col border-l border-line bg-surface shadow-[-24px_0_70px_rgba(0,0,0,.38)]" onMouseDown={(event) => event.stopPropagation()}><div className="flex items-start justify-between border-b border-line p-5"><div className="flex items-start gap-3"><span className="grid h-10 w-10 place-items-center rounded-lg" style={{ background: `${category.color}18`, color: category.color }}><Layers3 size={17}/></span><div><span className={`inline-flex rounded-full px-2 py-0.5 text-[12px] font-bold ${category.type === "income" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>{category.type === "income" ? t("Gelir kategorisi") : t("Gider kategorisi")}</span><h2 className="mt-2 text-[16px] font-semibold">{category.name}</h2><p className="mt-1 text-[12px] text-muted">{t("Bu kategoriye bağlı işlemler")}</p></div></div><button onClick={onClose} className="rounded-lg border border-line p-2 text-muted hover:bg-ink/[.04] hover:text-ink" aria-label={t("Kategori detayını kapat")}><X size={15}/></button></div><div className="border-b border-line p-4"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted"/><input value={query} onChange={(event) => setQuery(event.target.value)} className="input py-2 pl-9 text-[12px]" placeholder={t("İşlem veya not ara...")}/></div><div className="mt-3 grid grid-cols-5 rounded-lg border border-line bg-surface-muted p-1">{filters.map((item) => <button key={item.id} onClick={() => setFilter(item.id)} className={`rounded-lg px-1 py-1.5 text-[12px] font-semibold transition ${filter === item.id ? "bg-surface-muted text-success" : "text-muted hover:text-ink"}`}>{item.label}</button>)}</div><div className="mt-4 flex items-end justify-between"><div><p className="text-[12px] font-semibold uppercase tracking-[.06em] text-muted">{t("Filtrelenmiş toplam")}</p><p className={`mt-1 text-[23px] font-semibold tracking-[-.04em] ${category.type === "income" ? "text-success" : "text-danger"}`}>{money(total, store.currency)}</p></div><p className="mb-1 text-[12px] text-muted">{filtered.length} {t(" kayıt")}</p></div></div><div className="flex-1 overflow-y-auto p-4"><div className="space-y-2">{filtered.map((item) => <div key={item.id} className="rounded-lg border border-line bg-surface-muted p-4"><div className="flex items-start gap-3"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${category.type === "income" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>{category.type === "income" ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>}</span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><p className="truncate text-[12px] font-semibold">{item.title}</p><p className={`shrink-0 text-[12px] font-bold ${category.type === "income" ? "text-success" : "text-danger"}`}>{money(item.amount, store.currency)}</p></div><p className="mt-1 text-[12px] text-muted">{shortDate(item.date)}{item.note ? ` · ${item.note}` : ""}</p></div></div></div>)}{!filtered.length && <div className="py-16 text-center"><p className="text-[12px] font-medium text-muted">{t("İşlem bulunamadı")}</p><p className="mt-1 text-[12px] text-muted">{t("Arama veya dönem filtresini değiştirebilirsiniz.")}</p></div>}</div></div></aside></div>;
+  return <div className="fixed inset-0 z-50 bg-black/55" onMouseDown={onClose}><aside className="absolute inset-y-0 right-0 flex w-full max-w-[470px] flex-col border-l border-line bg-surface shadow-[-24px_0_70px_rgba(0,0,0,.38)]" onMouseDown={(event) => event.stopPropagation()}><div className="flex items-start justify-between border-b border-line p-5"><div className="flex items-start gap-3"><span className="grid h-10 w-10 place-items-center rounded-lg" style={{ background: `${category.color}18`, color: category.color }}><Layers3 size={17}/></span><div><span className={`inline-flex rounded-full px-2 py-0.5 text-[12px] font-bold ${category.type === "income" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>{category.type === "income" ? t("Gelir kategorisi") : t("Gider kategorisi")}</span><h2 className="mt-2 text-[16px] font-semibold">{category.name}</h2><p className="mt-1 text-[12px] text-muted">{t("Bu kategoriye bağlı işlemler")}</p></div></div><button onClick={onClose} className="rounded-lg border border-line p-2 text-muted hover:bg-ink/[.04] hover:text-ink" aria-label={t("Kategori detayını kapat")}><X size={15}/></button></div><div className="border-b border-line p-4"><div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted"/><input value={query} onChange={(event) => setQuery(event.target.value)} className="input py-2 pl-9 text-[12px]" placeholder={t("İşlem veya not ara...")}/></div><div className="mt-3 grid grid-cols-5 rounded-lg border border-line bg-surface-muted p-1">{filters.map((item) => <button key={item.id} onClick={() => setFilter(item.id)} className={`rounded-lg px-1 py-1.5 text-[12px] font-semibold transition ${filter === item.id ? "bg-surface-muted text-success" : "text-muted hover:text-ink"}`}>{item.label}</button>)}</div>{filter !== "all" && <div className="mt-3"><PeriodNavigation {...navigation} range={range}/></div>}<div className="mt-4 flex items-end justify-between"><div><p className="text-[12px] font-semibold uppercase tracking-[.06em] text-muted">{t("Filtrelenmiş toplam")}</p><p className={`mt-1 text-[23px] font-semibold tracking-[-.04em] ${category.type === "income" ? "text-success" : "text-danger"}`}>{money(total, store.currency)}</p></div><p className="mb-1 text-[12px] text-muted">{filtered.length} {t(" kayıt")}</p></div></div><div className="flex-1 overflow-y-auto p-4"><div className="space-y-2">{filtered.map((item) => <div key={item.id} className="rounded-lg border border-line bg-surface-muted p-4"><div className="flex items-start gap-3"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${category.type === "income" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>{category.type === "income" ? <ArrowUpRight size={14}/> : <ArrowDownRight size={14}/>}</span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-3"><p className="truncate text-[12px] font-semibold">{item.title}</p><p className={`shrink-0 text-[12px] font-bold ${category.type === "income" ? "text-success" : "text-danger"}`}>{money(item.amount, store.currency)}</p></div><p className="mt-1 text-[12px] text-muted">{shortDate(item.date)}{item.note ? ` · ${item.note}` : ""}</p></div></div></div>)}{!filtered.length && <div className="py-16 text-center"><p className="text-[12px] font-medium text-muted">{t("İşlem bulunamadı")}</p><p className="mt-1 text-[12px] text-muted">{t("Arama veya dönem filtresini değiştirebilirsiniz.")}</p></div>}</div></div></aside></div>;
 }
 
 function TransactionsView({ transactions, categories, store, onAdd, onEdit }: { transactions: Transaction[]; categories: Category[]; store: Store; onAdd: () => void; onEdit: (transaction: Transaction) => void }) {
@@ -265,14 +313,16 @@ function useSubmissionLock() {
   return { submitting, runOnce };
 }
 
-function TransactionModal({ open, onClose, transaction, type, setType, store, categories, onSubmit }: { open: boolean; onClose: () => void; transaction: Transaction | null; type: TransactionType; setType: (v: TransactionType) => void; store: Store; categories: Category[]; onSubmit: (data: Omit<Transaction, "id">) => Promise<void> }) {
+function TransactionModal({ open, onClose, transaction, type, setType, store, categories, onSubmit }: { open: boolean; onClose: () => void; transaction: Transaction | null; type: TransactionType; setType: (v: TransactionType) => void; store: Pick<Store, "id" | "name" | "currency">; categories: Category[]; onSubmit: (data: Omit<Transaction, "id">) => Promise<void> }) {
   const { t } = useI18n();
+  const office = store.id === OFFICE.id;
   const matching = categories.filter(c => c.type === type);
-  const [categoryId, setCategoryId] = useState(transaction?.categoryId ?? "");
+  const [selectedId, setCategoryId] = useState(transaction?.categoryId ?? "");
+  const categoryId = office && matching.length === 1 ? matching[0].id : selectedId;
   const { submitting, runOnce } = useSubmissionLock();
   const close = () => { if (!submitting) onClose(); };
 
-  return <Modal open={open} onClose={close} title={transaction ? t("İşlemi düzenle") : t("Yeni finansal kayıt")} description={transaction ? t("Yanlış girilen bilgileri düzeltip değişiklikleri kaydedin.") : t("{0} mağazası için gelir veya gider ekleyin.", [store.name])}>
+  return <Modal open={open} onClose={close} title={transaction ? t("İşlemi düzenle") : office ? t("Ofis gideri ekle") : t("Yeni finansal kayıt")} description={office ? t(OFFICE.name) : transaction ? t("Yanlış girilen bilgileri düzeltip değişiklikleri kaydedin.") : t("{0} mağazası için gelir veya gider ekleyin.", [store.name])}>
     <form className="space-y-4" onSubmit={event => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -291,16 +341,16 @@ function TransactionModal({ open, onClose, transaction, type, setType, store, ca
         }
       });
     }}>
-      <div className="grid grid-cols-2 rounded-lg bg-surface-muted p-1">
+      {!office && <div className="grid grid-cols-2 rounded-lg bg-surface-muted p-1">
         {(["income", "expense"] as const).map(value => <button disabled={submitting || Boolean(transaction?.orderId)} type="button" key={value} onClick={() => { if (value !== type) { setType(value); setCategoryId(""); } }} className={`rounded-lg py-2 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${type === value ? (value === "income" ? "bg-success-soft text-success" : "bg-danger-soft text-danger") : "text-muted"}`}>{value === "income" ? t("Gelir") : t("Gider")}</button>)}
-      </div>
+      </div>}
       {transaction?.orderId && <p className="text-[12px] leading-5 text-muted">{t("Bu kayıt bir siparişe bağlıdır; işlem türü sabittir. Tutar değişikliği ilgili siparişe de yansır.")}</p>}
-      <Field label={t("İşlem adı")}><input required disabled={submitting} name="title" defaultValue={transaction?.title ?? ""} className="input" placeholder={type === "income" ? t("Örn. Shopify satışları") : t("Örn. Meta reklam harcaması")}/></Field>
+      <Field label={t("İşlem adı")}><input required disabled={submitting} name="title" defaultValue={transaction?.title ?? ""} className="input" placeholder={office ? t("Örn. İnternet faturası") : type === "income" ? t("Örn. Shopify satışları") : t("Örn. Meta reklam harcaması")}/></Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t("Tutar ({0})", [store.currency])}><input required disabled={submitting} min="0.01" step="0.01" type="number" name="amount" defaultValue={transaction?.amount ?? ""} className="input" placeholder="0,00"/></Field>
         <Field label={t("Tarih")}><input required disabled={submitting} type="date" name="date" defaultValue={transaction?.date ?? format(new Date(), "yyyy-MM-dd")} className="input"/></Field>
       </div>
-      <Field label={t("Kategori")}><select required disabled={submitting} name="categoryId" value={matching.some(category => category.id === categoryId) ? categoryId : ""} onChange={event => setCategoryId(event.target.value)} className="input"><option value="">{t("Kategori seçin")}</option>{matching.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+      {(!office || matching.length > 1) && <Field label={t("Kategori")}><select required disabled={submitting} name="categoryId" value={matching.some(category => category.id === categoryId) ? categoryId : ""} onChange={event => setCategoryId(event.target.value)} className="input"><option value="">{t("Kategori seçin")}</option>{matching.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>}
       {!matching.length && <p className="text-[12px] text-warning">{t("Bu işlem türü için önce Kategoriler bölümünden bir kategori oluşturun.")}</p>}
       <Field label={t("Not (isteğe bağlı)")}><textarea disabled={submitting} name="note" defaultValue={transaction?.note ?? ""} className="input min-h-20 resize-none" placeholder={t("Kısa bir açıklama ekleyin...")}/></Field>
       <div className="flex gap-2">

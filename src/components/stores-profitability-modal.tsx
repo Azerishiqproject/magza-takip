@@ -18,7 +18,8 @@ const percent = formatPercentage;
 const ratio = (value: number | null) => value === null ? "—" : `${value.toLocaleString(getIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
 const tone = (value: number | null) => value === null ? "text-muted" : value < 0 ? "text-danger" : "text-success";
 
-export function StoresProfitabilityModal({ reports, report, onCurrencyChange, range, stores, folders, selectedIds, onSelectionChange, onClose, onSelect }: {
+export function StoresProfitabilityModal({ navigation, reports, report, onCurrencyChange, range, stores, folders, selectedIds, onSelectionChange, onClose, onSelect }: {
+  navigation: React.ReactNode;
   reports: StoresProfitabilityReport[];
   report: StoresProfitabilityReport | undefined;
   onCurrencyChange: (currency: Store["currency"]) => void;
@@ -65,6 +66,7 @@ export function StoresProfitabilityModal({ reports, report, onCurrencyChange, ra
   const costs = report ? [{ label: t("Ürün alış maliyeti"), value: report.purchaseCost }, { label: t("Kargo maliyeti"), value: report.shippingCost }, { label: t("Paket maliyeti"), value: report.packagingCost }] : [];
   return <Modal open size="wide" title={t("Seçili mağazalar · ROAS ve kârlılık")} description={t("{0} — {1} · {2} seçili mağaza", [range.start.split("-").reverse().join("."), range.end.split("-").reverse().join("."), storeCount])} onClose={onClose}>
     <div ref={summary} tabIndex={-1} className="outline-none">
+      <div className="mb-3 empty:hidden">{navigation}</div>
       <div className="mb-5 grid items-end gap-3 rounded-lg border border-line bg-success-soft p-4 sm:grid-cols-2">
         <ReportStoreSelect stores={stores} folders={folders} selectedIds={selectedIds} onChange={onSelectionChange} triggerLabel={t("ROAS mağazaları")} fitToField/>
         <p className="text-xs leading-5 text-muted">{t("ROAS ve kârlılık yalnızca seçtiğiniz mağazalardan hesaplanır. Seçimi değiştirdiğinizde tüm toplamlar anında güncellenir.")}</p>
