@@ -11,6 +11,8 @@ import { type ReportRange } from "@/lib/store-analytics";
 import type { StoresProfitabilityReport } from "@/lib/stores-profitability";
 import type { Store, StoreFolder } from "@/lib/types";
 import { StoresProfitSummary } from "./stores-profit-summary";
+import { DataNotice } from "./pagination";
+import type { ReadStatus } from "@/hooks/use-finance-rows";
 import { Modal } from "./modal";
 import { ReportStoreSelect } from "./report-store-select";
 
@@ -18,7 +20,8 @@ const percent = formatPercentage;
 const ratio = (value: number | null) => value === null ? "—" : `${value.toLocaleString(getIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
 const tone = (value: number | null) => value === null ? "text-muted" : value < 0 ? "text-danger" : "text-success";
 
-export function StoresProfitabilityModal({ navigation, reports, report, onCurrencyChange, range, stores, folders, selectedIds, onSelectionChange, onClose, onSelect }: {
+export function StoresProfitabilityModal({ status, navigation, reports, report, onCurrencyChange, range, stores, folders, selectedIds, onSelectionChange, onClose, onSelect }: {
+  status: ReadStatus;
   navigation: React.ReactNode;
   reports: StoresProfitabilityReport[];
   report: StoresProfitabilityReport | undefined;
@@ -71,7 +74,7 @@ export function StoresProfitabilityModal({ navigation, reports, report, onCurren
         <ReportStoreSelect stores={stores} folders={folders} selectedIds={selectedIds} onChange={onSelectionChange} triggerLabel={t("ROAS mağazaları")} fitToField/>
         <p className="text-xs leading-5 text-muted">{t("ROAS ve kârlılık yalnızca seçtiğiniz mağazalardan hesaplanır. Seçimi değiştirdiğinizde tüm toplamlar anında güncellenir.")}</p>
       </div>
-      {range.error ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-4 text-xs text-danger">{t(range.error)}</p> : !report ? <div className="rounded-lg border border-dashed border-line px-4 py-12 text-center"><Target size={26} className="mx-auto text-muted"/><p className="mt-3 text-sm font-medium text-ink">{t("Hesaplama için mağaza seçin")}</p><p className="mt-2 text-xs text-muted">{t("Yukarıdaki menüden bir veya birkaç mağaza ekleyebilirsiniz.")}</p></div> : <>
+      {status !== "ready" ? <DataNotice status={status}/> : range.error ? <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-4 text-xs text-danger">{t(range.error)}</p> : !report ? <div className="rounded-lg border border-dashed border-line px-4 py-12 text-center"><Target size={26} className="mx-auto text-muted"/><p className="mt-3 text-sm font-medium text-ink">{t("Hesaplama için mağaza seçin")}</p><p className="mt-2 text-xs text-muted">{t("Yukarıdaki menüden bir veya birkaç mağaza ekleyebilirsiniz.")}</p></div> : <>
       {reports.length > 1 && <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs leading-5 text-muted">{t("Farklı para birimleri ayrı hesaplanır.")}</p>
         <label className="flex items-center gap-2 text-xs text-muted">{t("Para birimi")}<select aria-label={t("Kârlılık para birimi")} value={report.currency} onChange={(event) => onCurrencyChange(event.target.value as Store["currency"])} className="input !w-auto !py-2">{reports.map((item) => <option key={item.currency} value={item.currency}>{item.currency} · {item.rows.length} {t(" mağaza")}</option>)}</select></label>

@@ -11,7 +11,7 @@ const baseOrder = { id: "o1", storeId: "s1", customerName: "Aylin", product: "Ç
 const baseProduct = { id: "p1", storeId: "s1", name: "Çanta", sku: "CANTA", price: 50, purchasePrice: 20, stock: 10, active: true, createdAt: "2026-10-01T10:00:00Z", updatedAt: "2026-10-01T10:00:00Z" };
 const baseStore = { id: "s1", name: "Mağaza", domain: "example.com", currency: "AZN", color: "#2dd4bf", status: "active" };
 
-function harness() {
+function harness(listenToHistory = true) {
   const state = [];
   const listeners = new Map();
   const cloud = new Map();
@@ -22,12 +22,17 @@ function harness() {
   let fail = false;
   const ref = (name, id) => ({ path: `${name}/${id}` });
   const firestore = {
+    limit: value => ({ value }),
     collection: (_, name) => ({ name }),
     doc: (_, name, id) => ref(name, id),
     onSnapshot: (collection, options, callback) => { listeners.set(collection.name, callback); return () => {}; },
     where: (field, op, value) => ({ field, op, value }),
     query: (collection, condition) => ({ ...collection, condition }),
-    getDocs: async ({ name, condition }) => ({ docs: [...cloud].filter(([path, data]) => path.startsWith(`${name}/`) && data[condition.field] === condition.value).map(([path, data]) => ({ id: path.split("/")[1], ref: { path }, data: () => data })) }),
+    getDocsFromServer: async ({ name, condition }) => {
+      const docs = [...cloud].filter(([path, data]) => path.startsWith(`${name}/`) && data[condition.field] === condition.value)
+        .map(([path, data]) => ({ id: path.split("/")[1], ref: { path }, data: () => data }));
+      return { empty: !docs.length, docs };
+    },
     setDoc: async (reference, data) => { if (fail) throw new Error("write failed"); cloud.set(reference.path, data); },
     runTransaction: async (_, callback) => {
       for (let attempt = 0; attempt < 10; attempt++) {
@@ -89,7 +94,7 @@ function harness() {
     return loadedModule.exports;
   };
   const hookUnderTest = load(resolve("src/hooks/use-finance-data.ts")).useFinanceData;
-  const render = () => { index = 0; const result = hookUnderTest(); mounted = true; return result; };
+  const render = () => { index = 0; const result = hookUnderTest(listenToHistory ? { orders: { name: "orders" }, transactions: { name: "transactions" } } : undefined); mounted = true; return result; };
   render();
   const emit = (name, documents, fromCache = false) => {
     for (const data of documents) { const { id, ...fields } = data; cloud.set(`${name}/${id}`, fields); }
@@ -99,8 +104,17 @@ function harness() {
     for (const [name, documents] of Object.entries({ stores, orders, transactions, categories, storeFolders, products })) emit(name, documents);
     return render();
   };
-  return { render, online, emit, cloud, commits, fail: () => { fail = true; }, reconcile: load(resolve("src/lib/order-transactions.ts")).reconcileOrderTransactions, calculate: load(resolve("src/lib/profitability.ts")).calculateProfitability };
+  return { render, online, emit, listeners, cloud, commits, fail: () => { fail = true; }, reconcile: load(resolve("src/lib/order-transactions.ts")).reconcileOrderTransactions, calculate: load(resolve("src/lib/profitability.ts")).calculateProfitability };
 }
+
+test("finance startup subscribes only to directories and waits for server confirmation", () => {
+  const app = harness(false);
+  assert.deepEqual([...app.listeners.keys()].sort(), ["categories", "products", "storeFolders", "stores"]);
+  for (const name of app.listeners.keys()) app.emit(name, [], true);
+  assert.equal(app.render().metadata, "loading");
+  for (const name of app.listeners.keys()) app.emit(name, []);
+  assert.equal(app.render().metadata, "ready");
+});
 
 test("completed order edits synchronize amounts and preserve financial dates/categories", async () => {
   const app = harness();

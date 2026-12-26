@@ -3,7 +3,9 @@
 import { useI18n } from "./language-provider";
 import { getIntlLocale } from "@/lib/i18n";
 
-import { useMemo, useRef, useState } from "react";
+import { DataNotice, Pagination, useHistoryPage } from "./pagination";
+import { useOrderCounts } from "@/hooks/use-finance-counts";
+import { useRef, useState } from "react";
 import { CalendarDays, Check, CheckCircle2, Clock3, MapPin, MessageCircle, PackageCheck, Pencil, PhoneOutgoing, Plus, Search, Trash2, UserRound, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PeriodNavigation, usePeriod } from "./period-navigation";
@@ -58,29 +60,26 @@ export function OrdersView({ store, orders, products, costProducts = products, s
   const [editingAction, setEditingAction] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submissionLock = useRef(false);
-  const selected = orders.find((item) => item.id === selectedId) ?? null;
-
-  const counts = useMemo(() => ({
-    active: orders.filter((item) => item.status === "active").length,
-    completed: orders.filter((item) => item.status === "completed").length,
-    cancelled: orders.filter((item) => item.status === "cancelled").length,
-  }), [orders]);
-
   const range = getReportRange(dateFilter, customStart, customEnd, [], new Date(), offset);
-  const { start, end } = range;
-  const filtered = useMemo(() => orders.filter((item) => {
-    const matchesFilter = filter === "all" || item.status === filter;
-    const date = orderCreatedDate(item);
-    const matchesDate = dateFilter === "all" || (date && date >= start && date <= end);
-    const term = query.trim().toLocaleLowerCase("tr-TR");
-    return matchesFilter && matchesDate && (!term || `${item.customerName} ${item.product}`.toLocaleLowerCase("tr-TR").includes(term));
-  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [orders, filter, dateFilter, start, end, query]);
+  const term = query.trim().toLocaleLowerCase("tr-TR");
+  const page = useHistoryPage({
+    source: "orders", storeIds: [store.id], status: filter === "all" ? undefined : filter,
+  }, orders, JSON.stringify([term, dateFilter, range.start, range.end]), !!term || dateFilter !== "all", item => {
+    const day = orderCreatedDate(item);
+    return item.storeId === store.id && (filter === "all" || item.status === filter)
+      && (dateFilter === "all" || (!!day && day >= range.start && day <= range.end))
+      && (!term || `${item.customerName} ${item.product}`.toLocaleLowerCase("tr-TR").includes(term));
+  });
+  const filtered = page.rows;
+  const selected = filtered.find(item => item.id === selectedId) ?? null;
+  const [revision, setRevision] = useState(0);
+  const counts = useOrderCounts(store.id, orders, revision);
 
   const run = async (job: () => Promise<void>) => {
     if (submissionLock.current) return;
     submissionLock.current = true;
     setSubmitting(true);
-    try { await job(); } catch (error) { toast.error(t(error instanceof Error ? error.message : t("İşlem kaydedilemedi. Tekrar deneyin."))); } finally { submissionLock.current = false; setSubmitting(false); }
+    try { await job(); setRevision(value => value + 1); } catch (error) { toast.error(t(error instanceof Error ? error.message : t("İşlem kaydedilemedi. Tekrar deneyin."))); } finally { submissionLock.current = false; setSubmitting(false); }
   };
 
   const advance = async (order: Order, stage: Exclude<OrderStage, "new">) => {
@@ -110,9 +109,9 @@ export function OrdersView({ store, orders, products, costProducts = products, s
     </div>
 
     <div className="mb-4 grid gap-3 sm:grid-cols-3">
-      <SummaryCard label={t("Devam eden")} value={counts.active} icon={Clock3} color="var(--info)" />
-      <SummaryCard label={t("Tamamlanan")} value={counts.completed} icon={CheckCircle2} color="var(--success)" />
-      <SummaryCard label={t("İptal edilen")} value={counts.cancelled} icon={XCircle} color="var(--danger)" />
+      <SummaryCard label={t("Devam eden")} value={counts?.active ?? "—"} icon={Clock3} color="var(--info)" />
+      <SummaryCard label={t("Tamamlanan")} value={counts?.completed ?? "—"} icon={CheckCircle2} color="var(--success)" />
+      <SummaryCard label={t("İptal edilen")} value={counts?.cancelled ?? "—"} icon={XCircle} color="var(--danger)" />
     </div>
 
     <div className="panel rounded-xl p-3 md:p-4">
@@ -130,13 +129,15 @@ export function OrdersView({ store, orders, products, costProducts = products, s
         {dateFilter === "custom" && <div className="mt-3 flex flex-wrap items-end justify-end gap-2"><label className="text-[12px] font-semibold uppercase tracking-[.06em] text-muted">{t("Başlangıç")}<input type="date" value={customStart} max={customEnd} onChange={(event) => setCustomStart(event.target.value)} className="input mt-1 block py-2 text-[12px]"/></label><label className="text-[12px] font-semibold uppercase tracking-[.06em] text-muted">{t("Bitiş")}<input type="date" value={customEnd} min={customStart} onChange={(event) => setCustomEnd(event.target.value)} className="input mt-1 block py-2 text-[12px]"/></label></div>}
       </div>
 
+      <DataNotice status={page.status}/>
       <div className="grid gap-3">
         {filtered.map((order) => <OrderCard key={order.id} order={order} store={store} products={costProducts} stores={stores} submitting={submitting} onAdvance={(stage) => void advance(order, stage)} onEdit={() => { setSelectedId(order.id); setAction("edit"); }} onDelete={() => { setSelectedId(order.id); setAction("delete"); }} onCancel={() => { setSelectedId(order.id); setAction("cancel"); }}/>) }
       </div>
-      {!filtered.length && <div className="py-16 text-center"><PackageCheck className="mx-auto text-muted" size={28}/><p className="mt-3 text-[12px] font-semibold text-muted">{t("Bu filtrelerde sipariş yok")}</p><p className="mt-1 text-[12px] text-muted">{t("Durum, tarih veya arama filtresini değiştirebilirsiniz.")}</p></div>}
+      {page.status === "ready" && <Pagination {...page.pager}/>}
+      {page.status === "ready" && !filtered.length && <div className="py-16 text-center"><PackageCheck className="mx-auto text-muted" size={28}/><p className="mt-3 text-[12px] font-semibold text-muted">{t("Bu filtrelerde sipariş yok")}</p><p className="mt-1 text-[12px] text-muted">{t("Durum, tarih veya arama filtresini değiştirebilirsiniz.")}</p></div>}
     </div>
 
-    {newOrderOpen && <NewOrderModal open products={products} onProducts={onProducts} store={store} submitting={submitting} onClose={() => { if (!submitting) setNewOrderOpen(false); }} onSubmit={(data) => run(async () => { await onAdd(data); setNewOrderOpen(false); setFilter("active"); toast.success(t("Sipariş oluşturuldu; stok düşüldü")); })}/>}
+    {newOrderOpen && <NewOrderModal open products={products} onProducts={onProducts} store={store} submitting={submitting} onClose={() => { if (!submitting) setNewOrderOpen(false); }} onSubmit={(data) => run(async () => { await onAdd(data); page.reset(); setNewOrderOpen(false); setFilter("active"); toast.success(t("Sipariş oluşturuldu; stok düşüldü")); })}/>}
     {action === "edit" && selected && <EditOrderModal products={products} key={selected.id} order={selected} store={store} submitting={submitting} onClose={closeAction} onSubmit={(changes) => void run(async () => { const result = await onUpdate(selected.id, changes); setAction(null); if (result.persisted) toast.success(t("Sipariş ve bağlı finans kayıtları güncellendi")); else toast.info(t("Sipariş demo modunda güncellendi; değişiklikler bu oturumda geçerli.")); })}/>}
     <Modal open={action === "delete" && Boolean(selected)} onClose={closeAction} title={t("Siparişi sil")} description={t("Sipariş ve ona bağlı gelir/kargo gideri kayıtları silinir. Düşülen stok geri eklenir. Bu işlem geri alınamaz.")}>
       <p className="mb-4 text-[12px] text-ink">{selected?.customerName} · {selected && orderProductLabel(selected)}</p>
@@ -149,7 +150,7 @@ export function OrdersView({ store, orders, products, costProducts = products, s
   </>;
 }
 
-function SummaryCard({ label, value, icon: Icon, color }: { label: string; value: number; icon: typeof Clock3; color: string }) {
+function SummaryCard({ label, value, icon: Icon, color }: { label: string; value: number | string; icon: typeof Clock3; color: string }) {
   return <div className="panel flex items-center gap-3 rounded-xl p-4"><span className="grid h-9 w-9 place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${color} 10%, transparent)`, color }}><Icon size={16}/></span><div><p className="text-[12px] text-muted">{label}</p><p className="mt-0.5 text-[18px] font-semibold">{value}</p></div></div>;
 }
 

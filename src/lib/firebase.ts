@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { connectFirestoreEmulator, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -10,6 +10,16 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+function database() {
+  const existing = getApps()[0];
+  if (existing) return getFirestore(existing);
+  const app = initializeApp(firebaseConfig);
+  if (typeof window === "undefined" || process.env.NEXT_PUBLIC_DEMO_MODE === "true") return getFirestore(app);
+  const db = initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  });
+  if (firebaseConfig.projectId?.startsWith("demo-")) connectFirestoreEmulator(db, "127.0.0.1", 8169);
+  return db;
+}
 
-export const db = getFirestore(app);
+export const db = database();

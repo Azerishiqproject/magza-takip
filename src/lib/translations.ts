@@ -1,5 +1,12 @@
 // Turkish source messages map to Azerbaijani, English and Russian.
 export const TRANSLATIONS: Record<string, readonly [string, string, string]> = {
+  "Sayfalar": ["Səhifələr", "Pages", "Страницы"],
+  "Önceki": ["Əvvəlki", "Previous", "Назад"],
+  "Sonraki": ["Növbəti", "Next", "Далее"],
+  "Sayfa {0}": ["Səhifə {0}", "Page {0}", "Страница {0}"],
+  "Kayıtlar yükleniyor…": ["Qeydlər yüklənir…", "Loading records…", "Загрузка записей…"],
+  "Veriler doğrulanamadı. Bağlantıyı veya Firebase kotasını kontrol edin.": ["Məlumatlar təsdiqlənmədi. Bağlantını və ya Firebase kvotasını yoxlayın.", "Could not verify data. Check your connection or Firebase quota.", "Не удалось проверить данные. Проверьте соединение или квоту Firebase."],
+  "Tekrar dene": ["Yenidən cəhd et", "Retry", "Повторить"],
   "Ofis giderlerini dahil et": ["Ofis xərclərini daxil et", "Include office expenses", "Учитывать офисные расходы"],
   "Ofis giderleri hariç.": ["Ofis xərcləri daxil deyil.", "Office expenses excluded.", "Офисные расходы не учтены."],
   "Bu seçimde ofis gideri yok.": ["Bu seçimdə ofis xərci yoxdur.", "No office expenses match this selection.", "По этому выбору офисных расходов нет."],

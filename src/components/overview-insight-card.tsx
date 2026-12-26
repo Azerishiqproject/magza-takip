@@ -1,5 +1,7 @@
 "use client";
 
+import { DataNotice } from "./pagination";
+import type { ReadStatus } from "@/hooks/use-finance-rows";
 import { useI18n } from "./language-provider";
 import { formatPercentage } from "@/lib/language-format";
 import { getIntlLocale } from "@/lib/i18n";
@@ -12,13 +14,13 @@ import { calculateProfitability } from "@/lib/profitability";
 import type { Category, Order, Product, Store, Transaction } from "@/lib/types";
 import { profitPercent, RoasGauge } from "./profitability-panel";
 
-type Props = { stores: Store[]; store: Store; categories: Category[]; transactions: Transaction[]; orders: Order[]; products: Product[]; onOpenRoas: () => void };
+type Insight = "expenses" | "roas";
+type Props = { status: ReadStatus; view: Insight; setView: (view: Insight) => void; stores: Store[]; store: Store; categories: Category[]; transactions: Transaction[]; orders: Order[]; products: Product[]; onOpenRoas: () => void };
 const ratio = (value: number | null) => value === null ? "—" : `${value.toLocaleString(getIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
 const percent = (value: number) => formatPercentage(value, { minimumFractionDigits: 0, maximumFractionDigits: 1 });
 
-export function OverviewInsightCard({ stores, store, categories, transactions, orders, products, onOpenRoas }: Props) {
+export function OverviewInsightCard({ view, setView, stores, store, categories, transactions, orders, status, products, onOpenRoas }: Props) {
   const { t, reportMoney } = useI18n();
-  const [view, setView] = useState<"expenses" | "roas">("expenses");
   const [showAll, setShowAll] = useState(false);
   const expenses = useMemo(() => buildExpenseBreakdown(store.id, categories, transactions), [store.id, categories, transactions]);
   const roas = useMemo(() => calculateProfitability(store, categories, transactions, orders, products, stores), [store, stores, categories, transactions, orders, products]);
@@ -48,7 +50,7 @@ export function OverviewInsightCard({ stores, store, categories, transactions, o
         {expenses.items.length > 4 && <button onClick={() => setShowAll(!showAll)} aria-expanded={showAll} className="mt-4 flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-line px-3 text-[12px] font-medium text-muted hover:bg-ink/[.03]">{showAll ? t("Daha az göster") : t("Tüm kategoriler ({0})", [expenses.items.length])}<ChevronDown size={13} className={showAll ? "rotate-180" : ""}/></button>}
       </> : <div className="flex min-h-64 flex-1 flex-col items-center justify-center text-center"><ReceiptText size={29} className="text-muted"/><p className="mt-3 text-sm font-medium text-ink">{t("Bu dönemde gider yok")}</p><p className="mt-1 text-xs leading-5 text-muted">{t("Gider kaydettiğinizde kategori dağılımını burada görebilirsiniz.")}</p></div>}
     </div> : <div aria-label={t("Küçük ROAS görünümü")} className="flex flex-1 flex-col">
-      {roas.configured ? <>
+      {status !== "ready" ? <DataNotice status={status}/> : roas.configured ? <>
         <div className="mt-5 flex items-start justify-between gap-2"><div><p className="text-[12px] text-muted">{t("Mevcut ROAS")}</p><p className="mt-1.5 text-[32px] font-semibold tracking-tight text-success">{ratio(roas.roas)}</p></div><div className="text-right"><span className={`mt-1 inline-block rounded-lg px-2 py-1 text-[12px] font-medium ${roas.profit !== null && roas.profit >= 0 ? "bg-success-soft text-success" : "bg-warning-soft text-warning"}`}>{roas.profit === null ? t("Hesap eksik") : roas.revenue === 0 ? t("Henüz satış yok") : roas.profit !== null && roas.profit >= 0 ? t("Kâr bölgesi") : t("Zarar bölgesi")}</span><p className="mt-2 text-[12px] text-muted">{t("Kâr marjı")}</p><p className={`mt-1 text-xl font-semibold ${roas.profitMargin !== null && roas.profitMargin < 0 ? "text-danger" : "text-success"}`}>{profitPercent(roas.profitMargin)}</p></div></div>
         <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-lg border border-line bg-surface-muted p-3"><p className="text-[12px] text-muted">{t("Başa baş ROAS")}</p><p className="mt-1.5 text-[17px] font-semibold text-warning">{ratio(roas.breakEven)}</p></div><div className="rounded-lg border border-success/25 bg-success-soft p-3"><p className="text-[12px] text-muted">{t("Ürün kârı")}</p><p className={`mt-1.5 break-words text-[15px] font-semibold ${roas.profit !== null && roas.profit < 0 ? "text-danger" : "text-success"}`}>{roas.profit === null ? "—" : amount(roas.profit)}</p></div></div>
         <RoasGauge result={roas} compact/>

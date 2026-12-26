@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { collection, doc, getDocs, onSnapshot, query, runTransaction, setDoc, where, writeBatch, type Transaction as FirestoreTransaction } from "firebase/firestore";
+import { collection, doc, getDocsFromServer, limit, onSnapshot, query, runTransaction, setDoc, where, writeBatch, type Query, type Transaction as FirestoreTransaction } from "firebase/firestore";
 import { DEFAULT_OFFICE_CATEGORY, OFFICE, validReportDate } from "@/lib/store-analytics";
 import { db } from "@/lib/firebase";
 import { demoCategories, demoProducts, demoStores, demoTransactions } from "@/lib/demo-data";
@@ -13,7 +13,7 @@ import { applyStockChange, orderStockChanges } from "@/lib/order-stock";
 import { validateProfitSettings } from "@/lib/profitability";
 import { validMoney } from "@/lib/order-profitability";
 
-export function useFinanceData() {
+export function useFinanceData(history: { transactions?: Query; orders?: Query } = {}) {
   const [stores, setStores] = useState<Store[]>(demoStores);
   const [folders, setFolders] = useState<StoreFolder[]>([]);
   const [categories, setCategories] = useState<Category[]>(demoCategories);
@@ -25,36 +25,35 @@ export function useFinanceData() {
   const syncProducts = (update: (current: Product[]) => Product[]) => { inventoryRef.current.products = update(inventoryRef.current.products); setProducts(inventoryRef.current.products); };
   const [isDemo, setIsDemo] = useState(true);
 
+  const [metadata, setMetadata] = useState<"loading" | "ready" | "error">(
+    process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? "ready" : "loading"
+  );
+
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") return;
+    const pending = new Set(["stores", "storeFolders", "categories", "products"]);
+    let active = true;
+    const fail = () => { if (active) setMetadata("error"); };
+    const timer = setTimeout(fail, 15000);
+    const subscribe = <T,>(name: string, source: Query, receive: (rows: T[]) => void) =>
+      onSnapshot(source, { includeMetadataChanges: true }, snapshot => {
+        if (!active || snapshot.metadata.fromCache) return;
+        receive(snapshot.docs.map(d => ({ ...d.data(), id: d.id } as T)));
+        if (pending.delete(name) && !pending.size) { clearTimeout(timer); setMetadata("ready"); }
+      }, fail);
+
+    // The dashboard loads history in its views. Only the small directories
+    // are shared by every finance screen.
     const unsubscribers = [
-      onSnapshot(collection(db, "stores"), { includeMetadataChanges: true }, (snapshot) => {
-        if (snapshot.metadata.fromCache && snapshot.empty) return;
-        setStores(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Store))); setIsDemo(false);
-      }, () => setIsDemo(true)),
-      onSnapshot(collection(db, "storeFolders"), { includeMetadataChanges: true }, (snapshot) => {
-        if (snapshot.metadata.fromCache && snapshot.empty) return;
-        setFolders(snapshot.docs.map((document) => ({ id: document.id, ...document.data() } as StoreFolder)));
-      }, () => undefined),
-      onSnapshot(collection(db, "categories"), { includeMetadataChanges: true }, (snapshot) => {
-        if (snapshot.metadata.fromCache && snapshot.empty) return;
-        setCategories(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Category)));
-      }, () => undefined),
-      onSnapshot(collection(db, "transactions"), { includeMetadataChanges: true }, (snapshot) => {
-        if (snapshot.metadata.fromCache && snapshot.empty) return;
-        setTransactions(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Transaction)));
-      }, () => undefined),
-      onSnapshot(collection(db, "products"), { includeMetadataChanges: true }, (snapshot) => {
-        if (snapshot.metadata.fromCache && snapshot.empty) return;
-        syncProducts(() => snapshot.docs.map((document) => ({ id: document.id, ...document.data() } as Product)));
-      }, () => undefined),
-      onSnapshot(collection(db, "orders"), { includeMetadataChanges: true }, (snapshot) => {
-        if (snapshot.metadata.fromCache && snapshot.empty) return;
-        syncOrders(() => snapshot.docs.map((document) => ({ id: document.id, ...document.data() } as Order)));
-      }, () => undefined),
+      subscribe<Store>("stores", collection(db, "stores"), rows => { setStores(rows); setIsDemo(false); }),
+      subscribe<StoreFolder>("storeFolders", collection(db, "storeFolders"), setFolders),
+      subscribe<Category>("categories", collection(db, "categories"), setCategories),
+      subscribe<Product>("products", collection(db, "products"), rows => syncProducts(() => rows)),
     ];
-    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, []);
+    if (history.transactions) unsubscribers.push(subscribe<Transaction>("transactions", history.transactions, setTransactions));
+    if (history.orders) unsubscribers.push(subscribe<Order>("orders", history.orders, rows => syncOrders(() => rows)));
+    return () => { active = false; clearTimeout(timer); unsubscribers.forEach(unsubscribe => unsubscribe()); };
+  }, [history.transactions, history.orders]);
 
   const addStore = async (store: Omit<Store, "id">) => {
     store = { ...store, name: store.name.trim(), domain: store.domain.trim() };
@@ -88,7 +87,7 @@ export function useFinanceData() {
 
   const deleteFolder = async (id: string) => {
     if (!isDemo) {
-      const members = await getDocs(query(collection(db, "stores"), where("folderId", "==", id)));
+      const members = await getDocsFromServer(query(collection(db, "stores"), where("folderId", "==", id)));
       for (let offset = 0; offset < Math.max(members.docs.length, 1); offset += 450) {
         const batch = writeBatch(db);
         members.docs.slice(offset, offset + 450).forEach((item) => batch.update(item.ref, { folderId: null }));
@@ -111,7 +110,13 @@ export function useFinanceData() {
     validateFolder(store.folderId);
     const normalize = (value: string) => value.trim().toLocaleLowerCase("tr-TR").replace(/^https?:\/\//, "").replace(/\/+$/, "");
     if (stores.some((item) => item.id !== id && (normalize(item.name) === normalize(store.name) || normalize(item.domain) === normalize(store.domain)))) throw new Error("Bu ad veya domain başka bir mağazada kullanılıyor.");
-    if (store.currency !== previous.currency && (transactions.some((item) => item.storeId === id) || orders.some((item) => item.storeId === id) || products.some((item) => item.storeId === id))) throw new Error("Kayıt içeren mağazanın para birimi değiştirilemez.");
+    if (store.currency !== previous.currency) {
+      const hasRecords = isDemo
+        ? [...transactions, ...orders, ...products].some(item => item.storeId === id)
+        : (await Promise.all(["transactions", "orders", "products"].map(name =>
+          getDocsFromServer(query(collection(db, name), where("storeId", "==", id), limit(1)))))).some(result => !result.empty);
+      if (hasRecords) throw new Error("Kayıt içeren mağazanın para birimi değiştirilemez.");
+    }
     if (!isDemo) {
       const { id: storeId, ...data } = store;
       await setDoc(doc(db, "stores", storeId), data);
@@ -124,7 +129,7 @@ export function useFinanceData() {
     if (!stores.some((item) => item.id === id)) throw new Error("Mağaza bulunamadı.");
     if (!isDemo) {
       // Read the server too so records outside the current snapshot are removed.
-      const collections = await Promise.all(["orders", "transactions", "categories", "products"].map((name) => getDocs(query(collection(db, name), where("storeId", "==", id)))));
+      const collections = await Promise.all(["orders", "transactions", "categories", "products"].map((name) => getDocsFromServer(query(collection(db, name), where("storeId", "==", id)))));
       const references = [...collections.flatMap((snapshot) => snapshot.docs.map((item) => item.ref)), doc(db, "stores", id)];
       for (let offset = 0; offset < references.length; offset += 450) {
         const batch = writeBatch(db);
@@ -153,7 +158,8 @@ export function useFinanceData() {
       const batch = writeBatch(db);
       batch.set(doc(db, "categories", id), category, { merge: true });
       if (previous?.type !== category.type) {
-        transactions.filter((item) => item.categoryId === id).forEach((item) => batch.update(doc(db, "transactions", item.id), { type: category.type }));
+        const records = await getDocsFromServer(query(collection(db, "transactions"), where("categoryId", "==", id)));
+        records.docs.forEach(item => batch.update(item.ref, { type: category.type }));
       }
       await batch.commit();
     }
@@ -188,8 +194,8 @@ export function useFinanceData() {
     return local;
   };
 
-  const updateTransaction = async (id: string, changes: Pick<Transaction, "title" | "amount" | "date" | "categoryId" | "type" | "note">) => {
-    const previous = transactions.find((item) => item.id === id);
+  const updateTransaction = async (id: string, changes: Pick<Transaction, "title" | "amount" | "date" | "categoryId" | "type" | "note">, original?: Transaction) => {
+    const previous = original?.id === id ? original : transactions.find((item) => item.id === id);
     if (!previous) throw new Error("İşlem bulunamadı. Listeyi yenileyip tekrar deneyin.");
     const category = categories.find((item) => item.id === changes.categoryId && item.storeId === previous.storeId && item.type === changes.type);
     const invalidOfficeExpense = previous.storeId === OFFICE.id && (changes.type !== "expense" || !validMoney(changes.amount));
@@ -285,7 +291,7 @@ export function useFinanceData() {
   // The order, stock and financial records commit together. Each retry reads fresh stock.
   const mutateOrder = async (id: string, build: (previous: Order | null) => Order | null, deleting = false) => {
     const extraReferences = deleting && !isDemo
-      ? (await getDocs(query(collection(db, "transactions"), where("orderId", "==", id)))).docs.map((item) => item.ref)
+      ? (await getDocsFromServer(query(collection(db, "transactions"), where("orderId", "==", id)))).docs.map((item) => item.ref)
       : [];
     const publish = (result: { order: Order | null; updatedProducts: Product[]; linked: Transaction[]; newCategories: Category[] }) => {
       syncOrders((current) => result.order ? [result.order, ...current.filter((item) => item.id !== id)] : current.filter((item) => item.id !== id));
@@ -416,5 +422,5 @@ export function useFinanceData() {
     });
   };
 
-  return { stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder };
+  return { metadata, stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder };
 }

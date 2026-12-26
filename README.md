@@ -37,7 +37,8 @@ Shopify mağazaları için çoklu mağaza, gelir/gider, kategori ve kârlılık 
 - Soldaki menüden **WhatsApp Siparişleri**: sipariş botunu mağaza bazında açıp kapatma, siparişleri onaylama, kargoya verme ve teslim/iade olarak işaretleme, müşteri sohbetlerini yanıtlama
 - Responsive masaüstü/mobil arayüz
 - Firebase Firestore gerçek zamanlı veri katmanı
-- Firebase erişilemezse otomatik demo veri modu
+- İşlem, sipariş, ofis ve grafik detaylarında sayfa başına 25 kayıt
+- Firebase verileri doğrulanamazsa bağlantı uyarısı ve yeniden deneme seçeneği
 
 ## Çalıştırma
 
@@ -48,7 +49,15 @@ npm run dev
 
 Uygulama `http://localhost:3000` adresinde açılır.
 
-Veritabanına bağlanmadan arayüzü denemek için `.env.local` içine `NEXT_PUBLIC_DEMO_MODE=true` ekleyip geliştirme sunucusunu yeniden başlatın. Demo değişiklikleri yalnızca açık oturumda geçerlidir; sayfa yenilenince sıfırlanır. Gerçek veriler için bu değeri kaldırın veya `false` yapın.
+Finans ekranlarını örnek verilerle denemek için `npm run dev:demo` çalıştırın. Demo değişiklikleri sayfa yenilenince sıfırlanır.
+
+## Firestore okumaları
+
+Başlangıçta mağazalar, klasörler, kategoriler, ürünler ve açık mağazanın dönem kayıtları yüklenir. Siparişler liste açıldığında veya rapor için gerektiğinde alınır. Rapor toplamları tüm seçili dönemi kapsar. Yıllık rapor, tüm geçmiş, kategori incelemesi ve serbest metin araması daha fazla kayıt okuyabilir.
+
+İşlem ve sipariş listeleri son kaydın tarihi ve kimliğiyle ilerler. Bir sonraki sayfanın varlığını anlamak için 25 kayda ek olarak en fazla bir kayıt istenir. Sıralama indeksleri hazır olana kadar uygulama seçili mağazanın ilgili kayıtlarını alıp tarayıcıda sayfalar. Yetkili proje hesabıyla `firebase deploy --only firestore:indexes` çalıştırarak `firestore.indexes.json` içindeki indeksleri oluşturabilirsiniz. Web uygulamasının dağıtımı bu indeksleri oluşturmaz.
+
+Firestore önbelleği tarayıcıda kalır ve aynı tarayıcıdaki sekmeler tarafından paylaşılır. Yalnızca güvenilir cihazlarda kullanın. Önbelleği kaldırmak için tarayıcıdan sitenin verilerini temizleyin. Kısmi önbellek sonuçları sunucudan doğrulanana kadar rapor toplamı gösterilmez.
 
 ## Firebase kurulumu
 

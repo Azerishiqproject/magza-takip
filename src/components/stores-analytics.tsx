@@ -8,6 +8,8 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { format, subDays } from "date-fns";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { SlidersHorizontal, Store as StoreIcon, Target } from "lucide-react";
+import { linkedOrders, useFinanceRows } from "@/hooks/use-finance-rows";
+import { DataNotice } from "./pagination";
 import { PeriodNavigation, usePeriod } from "./period-navigation";
 import { OFFICE, buildSalesReport, buildStoreReports, getReportRange, matchesSalesStatus, orderCreatedDate, reportCategoryOptions, scopedReportStores, type CurrencyReport, type ReportMetric, type ReportPeriod, type ReportView, type SalesStatus, type StatusScope } from "@/lib/store-analytics";
 import type { Category, Order, Product, Store, StoreFolder, Transaction, TransactionType } from "@/lib/types";
@@ -24,7 +26,7 @@ const METRICS: { id: ReportMetric; label: string }[] = [{ id: "flow", label: "Ge
 const VIEWS: { id: ReportView; label: string }[] = [{ id: "time", label: "Zaman" }, { id: "stores", label: "Mağazalar" }, { id: "folders", label: "Klasörler" }, { id: "categories", label: "Kategoriler" }];
 const SERIES = [{ key: "income", label: "Gelir", color: "var(--success)" }, { key: "expense", label: "Gider", color: "var(--danger)" }, { key: "profit", label: "Kâr / zarar", color: "var(--info)" }] as const;
 
-export function StoresAnalytics({ stores, folders, categories, transactions, orders, products, onSelect, visible = true }: { visible?: boolean; orders: Order[]; products: Product[]; stores: Store[]; folders: StoreFolder[]; categories: Category[]; transactions: Transaction[]; onSelect: (id: string) => void }) {
+export function StoresAnalytics({ stores, folders, categories, transactions: localTransactions, orders: localOrders, products, onSelect, visible = true }: { visible?: boolean; orders: Order[]; products: Product[]; stores: Store[]; folders: StoreFolder[]; categories: Category[]; transactions: Transaction[]; onSelect: (id: string) => void }) {
   const { t, reportMoney } = useI18n();
   const [status, setStatus] = useState<StatusScope>("all");
   const [included, setIncluded] = useState<string[] | null>(null);
@@ -51,14 +53,35 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
   const canIncludeOffice = selected.some(store => store.currency === OFFICE.currency);
   const includeOffice = canIncludeOffice && (officeChoice ?? (status === "all" && included === null));
   const officeLabel = includeOffice ? t(OFFICE.name) : undefined;
+  const bounds = getReportRange(period, customStart, customEnd, [], new Date(), offset);
+  const windowDates = period === "all" ? {} : { start: bounds.start, end: bounds.end };
+  const load = visible && !!selected.length && !bounds.error;
+  const reportIds = selected.map(store => store.id).sort();
+  // Broad reports share a single date window across store and office toggles.
+  // The report builders apply the exact selection before computing totals.
+  const broad = selected.length > 1 && selected.length >= stores.length / 2;
+  const ledger = useFinanceRows<Transaction>(load && (!isSales || showProfitability) ? {
+    source: "transactions", ...windowDates,
+    storeIds: broad ? undefined
+      : [...reportIds, ...(includeOffice && !isRoas ? [OFFICE.id] : [])],
+  } : null, localTransactions);
+  const transactions = ledger.rows;
+  const sales = useFinanceRows<Order>(load && isSales ? {
+    source: "orders", ...windowDates, storeIds: broad ? undefined : reportIds,
+  } : null, localOrders);
+  const selectedIds = useMemo(() => new Set(selected.map((store) => store.id)), [selected]);
+  const receipts = useFinanceRows<Order>(load && showProfitability && ledger.status === "ready"
+    ? linkedOrders(transactions.filter(row => selectedIds.has(row.storeId) &&
+      (period === "all" || (row.date >= bounds.start && row.date <= bounds.end)))) : null, localOrders);
+  const orders = sales.rows;
+  const statusOfData = [ledger.status, sales.status, receipts.status].find(item => item !== "ready") ?? "ready";
   const categoryOptions = useMemo(() => reportCategoryOptions(includeOffice ? [...stores, OFFICE] : stores, categories, transactions), [stores, categories, transactions, includeOffice]);
   // A previously selected office-only category should not leave an empty report when unchecking office.
   const officeCategories = useMemo(() => reportCategoryOptions([OFFICE], categories, transactions), [categories, transactions]);
   const category = !includeOffice && officeCategories.some(item => item.key === categoryFilter) &&
     !categoryOptions.some(item => item.key === categoryFilter) ? "all" : categoryFilter;
-  const selectedIds = useMemo(() => new Set(selected.map((store) => store.id)), [selected]);
   const profitabilityRange = useMemo(() => getReportRange(period, customStart, customEnd, transactions.filter((item) => selectedIds.has(item.storeId)), new Date(), offset), [period, customStart, customEnd, transactions, selectedIds, offset]);
-  const profitabilityReports = useMemo(() => showProfitability ? buildStoresProfitability(selected, stores, categories, transactions, orders, products, profitabilityRange) : [], [showProfitability, selected, stores, categories, transactions, orders, products, profitabilityRange]);
+  const profitabilityReports = useMemo(() => showProfitability ? buildStoresProfitability(selected, stores, categories, transactions, receipts.rows, products, profitabilityRange) : [], [showProfitability, selected, stores, categories, transactions, receipts.rows, products, profitabilityRange]);
   const range = useMemo(() => {
     if (period !== "all" || isRoas) return profitabilityRange;
     const records = isSales
@@ -109,7 +132,7 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
       </div>
     </div>
     {activeFilters.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2" aria-label={t("Etkin rapor filtreleri")}>{activeFilters.map((label) => <span key={label} className="rounded-lg bg-success-soft px-2.5 py-1.5 text-[12px] text-muted">{label}</span>)}<button type="button" onClick={resetFilters} className="min-h-9 px-2 text-xs text-muted underline underline-offset-4">{t("Sıfırla")}</button></div>}
-    {range.error ? <p role="alert" className="mt-4 rounded-lg border border-danger/30 bg-danger-soft p-3 text-xs text-danger">{t(range.error)}</p> : !selected.length ? <div className="py-14 text-center"><StoreIcon size={28} className="mx-auto text-muted"/><p className="mt-3 text-sm text-ink">{t("Rapor için en az bir mağaza seçin.")}</p><button type="button" onClick={() => { resetFilters(); setIncluded(null); }} className="mt-3 rounded-lg border border-success/25 px-4 py-2.5 text-xs text-success">{t("Mağazaları yeniden seç")}</button></div> : <>
+    {statusOfData !== "ready" ? <DataNotice status={statusOfData}/> : range.error ? <p role="alert" className="mt-4 rounded-lg border border-danger/30 bg-danger-soft p-3 text-xs text-danger">{t(range.error)}</p> : !selected.length ? <div className="py-14 text-center"><StoreIcon size={28} className="mx-auto text-muted"/><p className="mt-3 text-sm text-ink">{t("Rapor için en az bir mağaza seçin.")}</p><button type="button" onClick={() => { resetFilters(); setIncluded(null); }} className="mt-3 rounded-lg border border-success/25 px-4 py-2.5 text-xs text-success">{t("Mağazaları yeniden seç")}</button></div> : <>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <div className="flex flex-wrap items-center gap-2">
           {arrows}
@@ -145,7 +168,7 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
         </ReportDetails>
       </>}
     </>}
-    {profitabilityOpen && <StoresProfitabilityModal navigation={arrows} stores={scoped} folders={folders} selectedIds={[...selectedIds]} onSelectionChange={(ids) => setIncluded(ids.length === stores.length ? null : ids)} reports={profitabilityReports} report={profitReport} onCurrencyChange={setCurrency} range={profitabilityRange} onClose={closeProfitability} onSelect={(id) => { closeProfitability(); onSelect(id); }}/>}
+    {profitabilityOpen && <StoresProfitabilityModal status={statusOfData} navigation={arrows} stores={scoped} folders={folders} selectedIds={[...selectedIds]} onSelectionChange={(ids) => setIncluded(ids.length === stores.length ? null : ids)} reports={profitabilityReports} report={profitReport} onCurrencyChange={setCurrency} range={profitabilityRange} onClose={closeProfitability} onSelect={(id) => { closeProfitability(); onSelect(id); }}/>}
   </section>;
 }
 

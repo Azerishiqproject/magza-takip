@@ -6,6 +6,8 @@ import { useRef, useState } from "react";
 import { ArrowUpRight, BarChart3, Folder, FolderPlus, Pencil, Plus, Search, Settings2, Store as StoreIcon, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Category, Order, Product, Store, StoreFolder, Transaction } from "@/lib/types";
+import { useStoreTotals } from "@/hooks/use-finance-counts";
+import { DataNotice } from "./pagination";
 import { StoresAnalytics } from "./stores-analytics";
 import { Field, Modal } from "./modal";
 
@@ -29,7 +31,9 @@ type Props = {
 };
 
 export function StoresView({ page, setPage, stores, products, folders, transactions, orders, categories, onSelect, onAdd, onUpdate, onDelete, onSaveFolder, onDeleteFolder }: Props) {
-  const { t, money } = useI18n();
+  const { t, reportMoney: money } = useI18n();
+  const totals = useStoreTotals(stores, page === "manage");
+  const demo = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
   const [search, setSearch] = useState("");
   const [folderEditor, setFolderEditor] = useState<StoreFolder | "new" | null>(null);
   const [deletingFolder, setDeletingFolder] = useState<StoreFolder | null>(null);
@@ -52,7 +56,7 @@ export function StoresView({ page, setPage, stores, products, folders, transacti
   };
   const visibleStores = stores.filter((store) => `${store.name} ${store.domain}`.toLocaleLowerCase("tr-TR").includes(search.trim().toLocaleLowerCase("tr-TR")));
   const groups = [...folders.slice().sort((a, b) => a.name.localeCompare(b.name, "tr")), { id: "", name: t("Klasörsüz mağazalar") }];
-  const counts = (id: string) => ({ products: products.filter((item) => item.storeId === id).length, orders: orders.filter((item) => item.storeId === id).length, transactions: transactions.filter((item) => item.storeId === id).length, categories: categories.filter((item) => item.storeId === id).length });
+  const counts = (id: string) => ({ products: products.filter((item) => item.storeId === id).length, orders: totals?.get(id)?.orders ?? orders.filter((item) => item.storeId === id).length, transactions: totals?.get(id)?.transactions ?? transactions.filter((item) => item.storeId === id).length, categories: categories.filter((item) => item.storeId === id).length });
   const deletingCounts = deletingStore ? counts(deletingStore.id) : null;
   const hasRecords = Boolean(deletingCounts && (deletingCounts.orders || deletingCounts.transactions || deletingCounts.categories || deletingCounts.products));
 
@@ -69,6 +73,7 @@ export function StoresView({ page, setPage, stores, products, folders, transacti
       <StoresAnalytics visible={page === "reports"} orders={orders} products={products} stores={stores} folders={folders} categories={categories} transactions={transactions} onSelect={onSelect}/>
     </div>
     <section hidden={page !== "manage"} aria-label={t("Mağaza yönetimi")}>
+      {!demo && !totals ? <DataNotice status={totals === null ? "error" : "loading"}/> : <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full sm:max-w-xs"><Search size={16} className="pointer-events-none absolute left-3 top-3 text-muted"/><input aria-label={t("Mağaza ara")} placeholder={t("Mağaza ara...")} value={search} onChange={(event) => setSearch(event.target.value)} className="input !pl-10"/></div>
         <div className="flex flex-wrap gap-2"><button disabled={submitting} onClick={() => setFolderEditor("new")} className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-xs font-medium disabled:opacity-50"><FolderPlus size={16}/>{t("Yeni klasör")}</button><button onClick={onAdd} disabled={submitting} className="flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent disabled:opacity-50"><Plus size={16}/>{t("Mağaza oluştur")}</button></div>
@@ -82,7 +87,7 @@ export function StoresView({ page, setPage, stores, products, folders, transacti
           <div className="mb-3 flex flex-wrap items-center gap-2 text-muted"><Folder size={16} className="text-warning"/><h3 className="min-w-0 break-words text-sm font-semibold">{group.name}</h3><span className="text-xs text-muted">{members.length} {t(" mağaza")}</span>{group.id && <div className="ml-auto flex shrink-0 gap-2"><button disabled={submitting} onClick={() => setFolderEditor(group)} aria-label={t("{0} klasörünü yeniden adlandır", [group.name])} className="rounded-lg border border-line p-2 disabled:opacity-50"><Pencil size={12}/></button><button disabled={submitting} onClick={() => setDeletingFolder(group)} aria-label={t("{0} klasörünü sil", [group.name])} className="rounded-lg border border-line p-2 text-danger disabled:opacity-50"><Trash2 size={12}/></button></div>}</div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{members.map((store) => {
             const data = transactions.filter((item) => item.storeId === store.id);
-            const net = data.reduce((sum, item) => sum + (item.type === "income" ? item.amount : -item.amount), 0);
+            const net = totals?.get(store.id)?.net ?? data.reduce((sum, item) => sum + (item.type === "income" ? item.amount : -item.amount), 0);
             const storeCounts = counts(store.id);
             return <article key={store.id} className="panel rounded-xl p-4">
               <div>
@@ -98,6 +103,7 @@ export function StoresView({ page, setPage, stores, products, folders, transacti
       })}
       </div>
       {search.trim() && !visibleStores.length && <p className="py-12 text-center text-sm text-muted">{t("Aramanıza uygun mağaza bulunamadı.")}</p>}
+      </>}
     </section>
     {folderEditor && <Modal open onClose={close} title={folderEditor === "new" ? t("Yeni klasör") : t("Klasörü yeniden adlandır")} description={t("Örneğin: Türkiye mağazaları, Azerbaycan mağazaları.")}><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get("name") ?? ""); void run(() => onSaveFolder(name, folderEditor === "new" ? undefined : folderEditor.id), t("Klasör kaydedildi"), () => setFolderEditor(null)); }}><Field label={t("Klasör adı")}><input autoFocus required name="name" disabled={submitting} defaultValue={folderEditor === "new" ? "" : folderEditor.name} className="input" maxLength={80}/></Field><button disabled={submitting} className="w-full rounded-lg bg-accent py-3 text-xs font-bold text-on-accent disabled:opacity-60">{submitting ? t("Kaydediliyor…") : t("Kaydet")}</button></form></Modal>}
     <Modal open={Boolean(deletingFolder)} onClose={close} title={t("Klasörü sil")} description={t("“{0}” klasörü silinecek. İçindeki mağazalar ve kayıtları korunarak Klasörsüz grubuna taşınacak.", [deletingFolder?.name ?? ""])}><div className="flex gap-2"><button disabled={submitting} onClick={close} className="flex-1 rounded-lg border border-line py-3 text-xs">{t("Vazgeç")}</button><button disabled={submitting} onClick={() => deletingFolder && void run(() => onDeleteFolder(deletingFolder.id), t("Klasör silindi; mağazalar klasörsüz gruba taşındı"), () => setDeletingFolder(null))} className="flex-1 rounded-lg bg-danger py-3 text-xs font-bold text-on-danger disabled:opacity-60">{submitting ? t("Siliniyor…") : t("Klasörü sil")}</button></div></Modal>

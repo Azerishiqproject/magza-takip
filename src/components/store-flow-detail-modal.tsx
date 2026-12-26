@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { format } from "date-fns";
 import { OFFICE, type CurrencyReport } from "@/lib/store-analytics";
 import type { Category, Store, TransactionType } from "@/lib/types";
+import { PagedRows } from "./pagination";
 import { Modal } from "./modal";
 
 type Props = {
@@ -60,10 +61,10 @@ export function StoreFlowDetailModal({ point, type, granularity, currency, store
       <p className={`mt-2 text-2xl font-semibold ${income ? "text-success" : "text-danger"}`}>{reportMoney(point[type], currency)}</p>
       <p className="mt-2 text-xs leading-5 text-muted">{t("Grafikteki bu noktaya dahil edilen kayıtlar. Seçili mağaza, dönem, kategori ve para birimi filtreleri uygulanır.")}</p>
     </div>
-    {items.length ? <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs">
+    {items.length ? <PagedRows items={items}>{rows => <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-xs">
       <caption className="sr-only">{dateLabel} {income ? t("gelir") : t("gider")} {t(" kayıtları")}</caption>
       <thead className="text-muted"><tr className="border-b border-line">{[t("Tarih"), t("Mağaza"), t("İşlem / açıklama"), t("Kategori"), t("Tutar")].map((label) => <th key={label} scope="col" className={`pb-3 pr-3 font-medium ${label === t("Tutar") ? "text-right" : ""}`}>{label}</th>)}</tr></thead>
-      <tbody>{items.map((item) => {
+      <tbody>{rows.map((item) => {
         const category = categoryNames.get(item.categoryId);
         return <tr key={item.id} className="border-b border-line last:border-0">
           <td className="whitespace-nowrap py-3 pr-3 text-muted">{format(new Date(`${item.date}T12:00:00`), "dd.MM.yyyy")}</td>
@@ -73,6 +74,6 @@ export function StoreFlowDetailModal({ point, type, granularity, currency, store
           <td className={`whitespace-nowrap py-3 pr-3 text-right font-semibold ${income ? "text-success" : "text-danger"}`}>{reportMoney(item.amount, currency)}</td>
         </tr>;
       })}</tbody>
-    </table></div> : <p className="py-10 text-center text-sm text-muted">{t("Bu noktada ")}{income ? t("gelir") : t("gider")} {t(" kaydı bulunmuyor.")}</p>}
+    </table></div>}</PagedRows> : <p className="py-10 text-center text-sm text-muted">{t("Bu noktada ")}{income ? t("gelir") : t("gider")} {t(" kaydı bulunmuyor.")}</p>}
   </Modal>;
 }
