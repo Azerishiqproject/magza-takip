@@ -1,4 +1,4 @@
-import type { BulkResult, Chat, ChatDetails, ChatList, ChatMessage, Order, OrderAction, OrderCounts, OrderExport, OrderHistory, OrderList, OrderStatus, Overview, Spend, StoreStatus } from "./types";
+import type { BulkResult, Chat, ChatDetails, ChatFile, ChatList, ChatMessage, Order, OrderAction, OrderCounts, OrderExport, OrderHistory, OrderList, OrderStatus, Overview, Spend, StoreStatus } from "./types";
 
 /**
  * A made-up bot for trying the section out on a developer's machine (WHATSAPP_DEMO=true): three
@@ -181,7 +181,7 @@ const threads: Thread[] = [
   ]),
   thread("belviamed", 202, "Günel", 6, { waiting: true, botPaused: true }, [
     ["bot", 20 * MINUTE, "Salam, Günel xanım! BelviaMed-dən sifarişiniz qəbul olundu: Təzyiqölçən × 1, 89.00 AZN. Çatdırılma üçün zəhmət olmasa lokasiyanızı göndərin."],
-    ["customer", 15 * MINUTE, "", { file: true }],
+    ["customer", 15 * MINUTE, "", { file: true, fileType: "audio" }],
     ["bot", 15 * MINUTE, "Səsli mesajınızı əməkdaşımıza yönləndirdim, tezliklə cavab verəcəklər.", AI],
   ]),
   thread("sibotes", 102, "Rəşad", 2, { waiting: true, botPaused: true }, [
@@ -214,6 +214,34 @@ const threads: Thread[] = [
     ["bot", 49 * HOUR, "Baş üstə. Sizə daha sifariş mesajı göndərilməyəcək.", AI],
   ]),
 ];
+
+/** Two short notes as a WAV file in base64: the example's stand-in for a customer's voice message. */
+function tone(): string {
+  const rate = 8000;
+  const samples = Math.floor(rate * 0.6);
+  const bytes = new Uint8Array(44 + samples);
+  const view = new DataView(bytes.buffer);
+  const write = (at: number, text: string) => { for (let i = 0; i < text.length; i++) bytes[at + i] = text.charCodeAt(i); };
+  write(0, "RIFF");
+  view.setUint32(4, 36 + samples, true);
+  write(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  write(36, "data");
+  view.setUint32(40, samples, true);
+  for (let i = 0; i < samples; i++) {
+    const fade = Math.min(1, i / 200, (samples - i) / 200);
+    bytes[44 + i] = 128 + Math.round(60 * fade * Math.sin((2 * Math.PI * (i < samples / 2 ? 440 : 660) * i) / rate));
+  }
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
 
 const findThread = (store: string, id: string) => threads.find((item) => item.chat.store === store && String(item.chat.id) === id);
 const matches = (query: string, ...fields: (string | null)[]) => {
@@ -301,9 +329,16 @@ function read(path: string, asked: URLSearchParams): Answer {
   if (path === "orders") return [200, orderList(asked)];
   if (path === "orders/export") return [200, capped(ordersFor(asked).wanted.map(shown))];
   if (path === "chats") return [200, chatList(asked)];
-  const [, store, id] = path.split("/");
+  const [, store, id, files, message] = path.split("/");
   const found = findThread(store, id);
   if (!found) return no(409, "gone", "Bu söhbət artıq yoxdur.");
+  if (files) {
+    const sent = found.messages.find((item) => String(item.id) === message && item.file && item.author === "customer");
+    if (!sent) return no(409, "gone", "Bu fayl artıq yoxdur.");
+    if (sent.fileType !== "audio") return no(409, "file-unsupported", "Bu növ fayl paneldə açılmır. Telegram-da baxın.");
+    const file: ChatFile = { type: "audio", mime: "audio/wav", data: tone() };
+    return [200, file];
+  }
   const details: ChatDetails = { chat: found.chat, messages: found.messages.slice(-200), orders: orders.filter((item) => item.store === store && item.chatId === found.chat.id).map(shown) };
   return [200, details];
 }

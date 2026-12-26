@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowLeft, BellOff, BellRing, Bot, Inbox, MapPin, MessagesSquare, Paperclip, Phone, Send } from "lucide-react";
+import { ArrowLeft, BellOff, BellRing, Bot, Image as ImageIcon, Inbox, MapPin, MessagesSquare, Paperclip, Phone, Play, Send } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
-import { ask, callsForRefresh, send } from "@/lib/whatsapp/client";
+import { asError, ask, callsForRefresh, read, send } from "@/lib/whatsapp/client";
 import { chatKey, checkReply, forgetDraft, getDraft, REPLY_LIMIT, sendKey, setDraft, stillRefused, unconfirmed, type Refusal, type Sent } from "@/lib/whatsapp/drafts";
+import { fileBlob, opensHere, type Opened } from "@/lib/whatsapp/files";
 import { byDay, chatName, clock, lastLine, orderLabel, phone, safeUrl, since, telLink, whatsAppLink } from "@/lib/whatsapp/format";
 import { t } from "@/lib/whatsapp/text";
-import type { Chat, ChatDetails, ChatList, ChatMessage, Order, StoreStatus } from "@/lib/whatsapp/types";
+import type { Chat, ChatDetails, ChatFile, ChatList, ChatMessage, Order, StoreStatus } from "@/lib/whatsapp/types";
 import { Button, Confirm, Empty, LoadError, Pill, Stale } from "../brand-publisher/ui";
 import { ICON_LINK, IconButton, LINK, Outside, Phrase, refreshAll, SearchBox, SlowNote, useBot, useBotAction } from "./ui";
 
@@ -264,7 +265,7 @@ function Conversation({ at, onBack, onGone, onLocked }: { at: ChatRef; onBack: (
           byDay(messages).map(({ day, messages: ofDay }) => (
             <section key={`${day}/${ofDay[0].id}`} aria-label={day} className="mt-5 first:mt-0">
               <h4 className="mb-3 text-center text-[12px] font-medium text-muted"><span className="rounded-full bg-ink/[.05] px-2.5 py-1">{day}</span></h4>
-              <ol className="space-y-2">{ofDay.map((message) => <Bubble key={message.id} message={message} />)}</ol>
+              <ol className="space-y-2">{ofDay.map((message) => <Bubble key={message.id} message={message} path={path} />)}</ol>
             </section>
           ))
         )}
@@ -349,9 +350,52 @@ const BUBBLE = {
   human: "rounded-br-md bg-success-soft",
 };
 
-function Bubble({ message }: { message: ChatMessage }) {
+/**
+ * A customer's voice message or photo. It is asked from the bot only when the person wants it,
+ * then played or shown here; the browser holds it until the chat is left.
+ */
+function CustomerFile({ path, message, kind }: { path: string; message: ChatMessage; kind: Opened }) {
+  const [busy, setBusy] = useState(false);
+  const [url, setUrl] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+  const open = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const file = fileBlob(await read<ChatFile>(`${path}/files/${message.id}`), kind);
+      if (file) setUrl(URL.createObjectURL(file));
+      else setProblem(t("Dosya açılamadı. Dosyanın kendisi Telegram'da."));
+    } catch (reason) {
+      setProblem(asError(reason).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (url && kind === "audio") {
+    return (
+      <audio controls autoPlay src={url} aria-label={t("Müşterinin sesli mesajı")} className="mb-1 block h-10 w-64 max-w-full"
+        onError={() => { setUrl(null); setProblem(t("Tarayıcı bu sesi çalamadı. Ses Telegram'da da var.")); }} />
+    );
+  }
+  // A file held in the browser's memory, not a picture of the site: there is nothing for an image optimiser to do.
+  // eslint-disable-next-line @next/next/no-img-element
+  if (url) return <img src={url} alt={t("Müşterinin gönderdiği fotoğraf")} className="mb-1 block max-h-80 max-w-full rounded-lg" />;
+  const Icon = kind === "audio" ? Play : ImageIcon;
+  return (
+    <div className="mb-1">
+      <Button busy={busy} onClick={open}>{!busy && <Icon size={14} aria-hidden />}{t(kind === "audio" ? "Sesli mesajı dinle" : "Fotoğrafı göster")}</Button>
+      {problem && <p role="alert" className="mt-1 text-[12px] leading-5 text-danger">{problem}</p>}
+    </div>
+  );
+}
+
+function Bubble({ message, path }: { message: ChatMessage; path: string }) {
   const theirs = message.author === "customer";
   const text = message.text?.trim();
+  const opened = opensHere(message);
   return (
     <li className={`flex ${theirs ? "justify-start" : "justify-end"}`}>
       <div className={`max-w-[88%] rounded-2xl px-3.5 py-2 text-ink sm:max-w-[72%] ${BUBBLE[message.author] ?? BUBBLE.customer}`}>
@@ -360,7 +404,8 @@ function Bubble({ message }: { message: ChatMessage }) {
         ) : (
           <p className={`mb-0.5 text-[12px] font-semibold ${message.author === "human" ? "text-success" : "text-accent"}`}>{message.author === "human" ? t("Siz") : message.ai ? t("Bot (AI)") : t("Bot")}</p>
         )}
-        {message.file && (
+        {opened && <CustomerFile path={path} message={message} kind={opened} />}
+        {message.file && !opened && (
           <p className="flex items-start gap-1.5 text-[12px] leading-5 text-muted"><Paperclip size={13} className="mt-1 shrink-0" aria-hidden />{t("Dosya gönderdi. Dosyanın kendisi Telegram'da.")}</p>
         )}
         {text ? <p dir="auto" className="whitespace-pre-wrap text-[13px] leading-5 [overflow-wrap:anywhere]">{text}</p> : !message.file && <p className="text-[12px] italic text-muted">{t("(boş mesaj)")}</p>}

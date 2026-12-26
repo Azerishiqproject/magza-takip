@@ -28,6 +28,7 @@ const format = load("format.ts");
 const actions = load("actions.ts");
 const csv = load("csv.ts");
 const stores = load("stores.ts");
+const files = load("files.ts");
 
 const ENV = { WHATSAPP_BOT_URL: "https://bot.test" };
 const TOKEN = "1799999999999.abc_DEF-1";
@@ -267,7 +268,7 @@ test("a token the bot no longer takes is forgotten, so the page asks for the pas
 // What may be read and called
 // ---------------------------------------------------------------------------------------------
 
-for (const path of ["overview", "orders", "orders/export", "chats", "chats/sibotes/101", "chats/belvia_med2/7", "chats/s/0"]) {
+for (const path of ["overview", "orders", "orders/export", "chats", "chats/sibotes/101", "chats/belvia_med2/7", "chats/s/0", "chats/sibotes/101/files/7", "chats/belvia_med2/7/files/0"]) {
   test(`reads ${path} from the bot`, async () => {
     const calls = bot({ json: { seen: path } });
     const response = await call("GET", path);
@@ -303,6 +304,10 @@ const UNREADABLE = [
   "chats/Sibotes/1", "chats/SIBOTES/1", "chats/1store/1", "chats/si-botes/1", "chats/si.botes/1", "chats/_sibotes/1", "chats/sibotes%2F1",
   "chats/sibotes/1%2Freply", "chats%2Fsibotes%2F1", "chats/sibotes/%31", "chats/sibotes/1/../../overview", "../whatsapp-admin/overview",
   "%2e%2e/overview", "chats/sibotes/1/..%2F..%2Foverview", "chats/sibotes/1%00", "chats/sibotes/1%0a", "chats/sibotes/1;x=1",
+  // A customer's file is one message of one chat, by its number, and nothing under or beside it.
+  "chats/sibotes/1/files", "chats/sibotes/1/files/", "chats/sibotes/1/files/abc", "chats/sibotes/1/files/1/", "chats/sibotes/1/files/1/x", "chats/sibotes/1/file/1",
+  "chats/sibotes/1/Files/1", "chats/sibotes/1/files/1.ogg", "chats/sibotes/1/files/-1", "chats/sibotes/1/files/1e3", "chats/sibotes/1/files/1%2F..", "chats/sibotes/1/files/1/../../reply",
+  "chats/sibotes/files/1", "files/1", "chats/Sibotes/1/files/1",
   // The export is one address and nothing under or beside it; what changes orders is never read.
   "orders/export/", "orders/export/sibotes", "orders/export/1", "orders/Export", "orders/EXPORT", "orders/exports", "orders/export.csv", "orders/export%2F", "orders%2Fexport",
   "orders/export/../overview", "export", "orders/bulk", "orders/sibotes/1/ship", "orders/sibotes/1/deliver", "orders/sibotes/1/return", "orders/sibotes/1/undo", "orders/to-call",
@@ -322,6 +327,8 @@ const UNCALLABLE = [
   "orders/sibotes/1/CONFIRM", "orders/sibotes/1%2Fconfirm", "chats/sibotes/1", "chats/sibotes/1/delete", "chats/sibotes/1/reply/x",
   "chats/Sibotes/1/reply", "chats/sibotes/x/reply", "chats/sibotes/1/optout", "chats/sibotes/1/opt_out", "chats/sibotes/1%2Freply",
   "chats/sibotes/1/reply%2F..%2Frelease", "chats/sibotes/1/../../../../power", "chats/sibotes/1/reply/../delete", "session/x", "sessions",
+  // A customer's file is only read: there is nothing to send to it.
+  "chats/sibotes/1/files/1", "chats/sibotes/1/files/1/delete", "chats/sibotes/1/files",
   // The stages of an order have four names and no others; the bulk change is one address; the export is only read.
   "orders/sibotes/1/shipped", "orders/sibotes/1/delivered", "orders/sibotes/1/returned", "orders/sibotes/1/redo", "orders/sibotes/1/unship", "orders/sibotes/1/refund", "orders/sibotes/1/delete",
   "orders/sibotes/1/Ship", "orders/sibotes/1/SHIP", "orders/sibotes/1/Deliver", "orders/sibotes/1/RETURN", "orders/sibotes/1/Undo", "orders/sibotes/1/ship/", "orders/sibotes/1/ship/x",
@@ -408,7 +415,7 @@ const REFUSED_QUESTIONS = [
   "orders?token=x", "orders?__proto__=1", "orders?constructor=1", "orders?toString=1", "orders?q[]=1", "orders?Store=sibotes", "orders?store%20=sibotes",
   "chats?status=awaiting", "chats?limit=5", "chats?before=2026-12-15T10:00:00Z", "chats?filter=mine", "chats?filter=WAITING", "chats?filter=waiting&filter=all",
   `chats?q=${"a".repeat(101)}`, "chats?store=Sibotes", "chats?x=", "overview?store=sibotes", "overview?x=1", "overview?q=", "chats/sibotes/1?q=x",
-  "chats/sibotes/1?limit=5", "chats/sibotes/1?before=2026-12-15T10:00:00Z",
+  "chats/sibotes/1?limit=5", "chats/sibotes/1?before=2026-12-15T10:00:00Z", "chats/sibotes/1/files/2?q=x", "chats/sibotes/1/files/2?download=1",
   // The newer statuses are spelled one way, and the orders to call are a question about orders only.
   "orders?status=to_call", "orders?status=tocall", "orders?status=TO-CALL", "orders?status=To-Call", "orders?status=to-call%20", "orders?status=call", "orders?status=stale",
   "orders?status=Delivered", "orders?status=DELIVERED", "orders?status=deliver", "orders?status=return", "orders?status=delivered,returned", "orders?status=delivered&status=returned",
@@ -829,6 +836,25 @@ test("the example has the awkward chats too: a file without text, Instagram with
   assert.deepEqual([instagram.channel, instagram.name, instagram.phone], ["instagram", null, null]);
   const closed = (await bot.get("chats/belviamed/201")).json.chat;
   assert.deepEqual([closed.canReply, closed.optedOut], [false, true]);
+});
+
+test("the example's voice message can be played: the bot answers with a small sound file", async () => {
+  const bot = await demo();
+  const voice = (await bot.get("chats/belviamed/202")).json.messages[1];
+  assert.deepEqual([voice.file, voice.fileType, files.opensHere(voice)], [true, "audio", "audio"]);
+  const { status, json } = await bot.get(`chats/belviamed/202/files/${voice.id}`);
+  assert.deepEqual([status, json.type, json.mime], [200, "audio", "audio/wav"]);
+  const blob = files.fileBlob(json, "audio");
+  assert.equal(blob.type, "audio/wav");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  assert.equal(String.fromCharCode(...bytes.slice(0, 4), ...bytes.slice(8, 12)), "RIFFWAVE");
+  assert.equal(bytes.length, 44 + 4800);
+  // A message without a file, a message of another chat and a chat that is not there have no file.
+  const text = (await bot.get("chats/belviamed/202")).json.messages[0];
+  for (const path of [`chats/belviamed/202/files/${text.id}`, `chats/sibotes/101/files/${voice.id}`, "chats/belviamed/202/files/999999", `chats/nostore/1/files/${voice.id}`]) {
+    const refused = await bot.get(path);
+    assert.deepEqual([refused.status, refused.json.code], [409, "gone"], path);
+  }
 });
 
 for (const path of ["chats/sibotes/999", "chats/belviamed/101", "chats/nostore/101"]) {
@@ -3632,4 +3658,72 @@ test("the bridge asks the bot for nothing new to show the spending", () => {
   // The spending comes with the overview: no new path means nothing new to let through.
   const proxy = readFileSync(resolve("src/lib/whatsapp/proxy.ts"), "utf8");
   assert.doesNotMatch(proxy, /spend|budget|usage/i);
+});
+
+// ---------------------------------------------------------------------------------------------
+// A customer's voice message or photo inside the chat
+// ---------------------------------------------------------------------------------------------
+
+const BASE64 = Buffer.from("abc").toString("base64");
+
+test("a voice message and a photo of the customer open in the chat; everything else stays a note", () => {
+  const message = (more) => ({ author: "customer", file: true, fileType: null, ...more });
+  assert.equal(files.opensHere(message({ fileType: "audio" })), "audio");
+  assert.equal(files.opensHere(message({ fileType: "image" })), "image");
+  for (const fileType of ["video", "document", "sticker", "", null, undefined]) assert.equal(files.opensHere(message({ fileType })), null, String(fileType));
+  // An older bot does not say what the file is; a message without a file has nothing to open; only the customer's files are asked for.
+  assert.equal(files.opensHere({ author: "customer", file: true }), null);
+  assert.equal(files.opensHere(message({ fileType: "audio", file: false })), null);
+  assert.equal(files.opensHere(message({ fileType: "audio", author: "human" })), null);
+  assert.equal(files.opensHere(message({ fileType: "image", author: "bot" })), null);
+});
+
+test("the bot's answer becomes a file the browser can play, with the bytes as they were", async () => {
+  const voice = files.fileBlob({ type: "audio", mime: "audio/ogg", data: BASE64 }, "audio");
+  assert.equal(voice.type, "audio/ogg");
+  assert.equal(Buffer.from(await voice.arrayBuffer()).toString(), "abc");
+  const every = Uint8Array.from({ length: 256 }, (_, index) => index);
+  const photo = files.fileBlob({ type: "image", mime: "image/jpeg", data: Buffer.from(every).toString("base64") }, "image");
+  assert.equal(photo.type, "image/jpeg");
+  assert.deepEqual([...new Uint8Array(await photo.arrayBuffer())], [...every]);
+});
+
+for (const [why, answer, wanted] of [
+  ["a photo where a voice message was asked for", { type: "image", mime: "image/jpeg", data: BASE64 }, "audio"],
+  ["a voice message where a photo was asked for", { type: "audio", mime: "audio/ogg", data: BASE64 }, "image"],
+  ["an image that can carry a script", { type: "image", mime: "image/svg+xml", data: BASE64 }, "image"],
+  ["a page called an image", { type: "image", mime: "text/html", data: BASE64 }, "image"],
+  ["a page called a sound", { type: "audio", mime: "text/html", data: BASE64 }, "audio"],
+  ["a kind with extras after it", { type: "audio", mime: "audio/ogg; codecs=opus", data: BASE64 }, "audio"],
+  ["a kind in capitals", { type: "audio", mime: "AUDIO/OGG", data: BASE64 }, "audio"],
+  ["no kind", { type: "audio", data: BASE64 }, "audio"],
+  ["a video", { type: "video", mime: "video/mp4", data: BASE64 }, "audio"],
+  ["text that is not base64", { type: "audio", mime: "audio/ogg", data: "not base64!" }, "audio"],
+  ["base64 of a wrong length", { type: "audio", mime: "audio/ogg", data: "YWJ" }, "audio"],
+  ["base64 with padding in the middle", { type: "audio", mime: "audio/ogg", data: "YW==Jj==" }, "audio"],
+  ["an empty file", { type: "audio", mime: "audio/ogg", data: "" }, "audio"],
+  ["a file that is not text", { type: "audio", mime: "audio/ogg", data: 123 }, "audio"],
+  ["a file longer than the bot ever sends", { type: "audio", mime: "audio/ogg", data: "A".repeat(4_200_004) }, "audio"],
+  ["a refusal", { code: "gone", error: "Bu fayl artıq yoxdur." }, "audio"],
+  ["nothing", null, "audio"],
+  ["a list", [], "audio"],
+  ["a word", "audio", "audio"],
+]) {
+  test(`${why} is not opened as a file`, () => {
+    assert.equal(files.fileBlob(answer, wanted), null);
+  });
+}
+
+test("the file of a chat is read through the bridge with the session's token, like every other read", async () => {
+  const calls = bot({ json: { type: "audio", mime: "audio/ogg", data: BASE64 } });
+  const response = await call("GET", "chats/sibotes/101/files/7");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /^application\/json/);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(files.fileBlob(await response.json(), "audio").size, 3);
+  assert.equal(calls[0].headers.authorization, `Bearer ${TOKEN}`);
+  // Without a session nothing is asked of the bot.
+  const locked = bot({});
+  assert.equal((await call("GET", "chats/sibotes/101/files/7", { cookie: "" })).status, 401);
+  assert.equal(locked.length, 0);
 });

@@ -147,6 +147,13 @@ export type Chat = {
   canReply: boolean;
 };
 export type ChatList = { chats: Chat[] };
-/** `file`: the customer sent a photo, voice message or document; the file itself is in Telegram. */
-export type ChatMessage = { id: number; author: Author; ai: boolean; text: string; at: string; file: boolean };
+export type FileType = "audio" | "image" | "video" | "document";
+/**
+ * `file`: the customer sent a photo, voice message or document. `fileType` says which; a voice
+ * message and a photo open in the chat, the rest is only in Telegram. A bot that is older than
+ * this page does not send `fileType`.
+ */
+export type ChatMessage = { id: number; author: Author; ai: boolean; text: string; at: string; file: boolean; fileType?: FileType | null };
+/** A customer's file as the bot sends it: `data` is the file in base64. */
+export type ChatFile = { type: FileType; mime: string; data: string };
 export type ChatDetails = { chat: Chat; messages: ChatMessage[]; orders: Order[] };

@@ -10,7 +10,8 @@ export const API_PATH = "/api/whatsapp";
 const PRODUCTION_URL = "https://shopify-wp-helper.onrender.com";
 
 const STORE = "[a-z][a-z0-9_]*";
-const READABLE = new RegExp(`^(overview|orders|orders/export|chats|chats/${STORE}/\\d+)$`);
+/** `chats/{store}/{chat}/files/{message}`: a voice message or photo of the customer, which the bot answers as JSON like everything else. */
+const READABLE = new RegExp(`^(overview|orders|orders/export|chats|chats/${STORE}/\\d+(/files/\\d+)?)$`);
 const CALLABLE = new RegExp(`^(power|orders/bulk|orders/${STORE}/\\d+/(confirm|resend|ship|deliver|return|undo)|chats/${STORE}/\\d+/(reply|release|opt-out))$`);
 
 /** "to-call" is the bot's name for the orders that need a phone call. */
