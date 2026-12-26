@@ -27,7 +27,7 @@ Shopify mağazaları için çoklu mağaza, gelir/gider, kategori ve kârlılık 
 - Günlük, haftalık, aylık, yıllık ve özel tarih aralığı filtreleri
 - Net kâr, toplam gelir, toplam gider ve kâr marjı metrikleri
 - Gelir/gider zaman grafiği ve kategori dağılımı
-- Mağazalar bölümünde tüm mağazaların veya seçilen klasörün satış/gelir, gider ve net kâr-zarar raporu
+- Finans raporunda tüm mağazaların veya seçilen klasörün satış/gelir, gider ve net kâr-zarar raporu
 - Rapora mağaza dahil etme/çıkarma; aktif/duraklatılmış mağaza, tarih ve kategori filtreleri
 - Gelir kaydı oluşmadan günlük sipariş sayısını gösteren “Satış adedi” grafiği; sipariş durumu ve iptal filtreleri
 - Yalnızca gelir, gider veya net sonuç gösteren zaman, mağaza, klasör ve kategori grafikleri; ayrıntılı toplam tabloları
@@ -137,9 +137,9 @@ npm run build
 Shopify siparişlerini otomatik almak için sonraki aşamada sunucu taraflı Shopify Admin API/OAuth entegrasyonu ve webhook işleyicileri eklenmelidir. Shopify erişim anahtarı tarayıcıya konulmamalıdır.
 
 
-## Mağazalar raporu
+## Finans raporu
 
-**Mağazalar → Raporlar** günlük satış adediyle açılır. Üstteki **Mağazalar / klasörler** alanından birden fazla mağazayı aynı anda işaretleyebilir, bir klasörün tamamını seçebilir veya arama yapabilirsiniz. Seçili mağazaların grafikleri ve toplamları birlikte hesaplanır. Dönem ve gösterilecek veri yanındaki menülerden belirlenir. **Göster → Gelir ve gider akışı**, Genel bakıştaki gibi yeşil gelir ve kırmızı gider alan grafiğini seçili tüm mağazaların toplamıyla gösterir. Yeşil gelir veya kırmızı gider noktasına tıklayınca o noktayı oluşturan işlemler, mağaza adı, kategori, açıklama, tarih ve toplam tutarla bir modalda açılır. Aylık/yıllık noktalarda seçili tarih aralığına giren kayıtlar listelenir; klavyeyle Enter/Boşluk açar, Escape kapatır. Mağaza/klasör seçimi, dönem, kategori ve mağaza durumu filtreleri bu grafiğe de uygulanır; farklı para birimleri ayrı tutulur. Finans özeti, Gelir, Gider ve Kâr / zarar seçenekleri de tutar grafiğini açar. Grafik yanındaki seçimle zaman, mağaza, klasör veya finans kategorisi karşılaştırmasına geçilir.
+**Finans raporu → Raporlar** tüm mağazaların gelir ve gider akışıyla açılır. Günlük satış adetlerini görmek için **Göster → Satış adedi** seçilir. Üstteki **Mağazalar / klasörler** alanından birden fazla mağazayı aynı anda işaretleyebilir, bir klasörün tamamını seçebilir veya arama yapabilirsiniz. Seçili mağazaların grafikleri ve toplamları birlikte hesaplanır. Dönem ve gösterilecek veri yanındaki menülerden belirlenir. **Göster → Gelir ve gider akışı**, Genel bakıştaki gibi yeşil gelir ve kırmızı gider alan grafiğini seçili tüm mağazaların toplamıyla gösterir. Yeşil gelir veya kırmızı gider noktasına tıklayınca o noktayı oluşturan işlemler, mağaza adı, kategori, açıklama, tarih ve toplam tutarla bir modalda açılır. Aylık/yıllık noktalarda seçili tarih aralığına giren kayıtlar listelenir; klavyeyle Enter/Boşluk açar, Escape kapatır. Mağaza/klasör seçimi, dönem, kategori ve mağaza durumu filtreleri bu grafiğe de uygulanır; farklı para birimleri ayrı tutulur. Finans özeti, Gelir, Gider ve Kâr / zarar seçenekleri de tutar grafiğini açar. Grafik yanındaki seçimle zaman, mağaza, klasör veya finans kategorisi karşılaştırmasına geçilir.
 
 **Filtreler** düğmesi mağaza durumu ve sipariş durumu/finans kategorisi seçeneklerini açar. Ek filtreler kapalıyken de etkin seçimler görünür; **Sıfırla** ile temizlenebilir. Ek filtreleri sıfırlamak ana mağaza seçimini değiştirmez. Ayrıntılı toplamlar **Ayrıntılı tablo** bölümündedir. Farklı para birimleri finans raporunda ayrı hesaplanır; para birimi menüsüyle aralarında geçiş yapılır.
 
@@ -147,9 +147,9 @@ Shopify siparişlerini otomatik almak için sonraki aşamada sunucu taraflı Sho
 
 Finans raporu teslim edilen siparişlerin finans kayıtlarını ve manuel gelir/giderleri kullanır; siparişler ayrıca eklenerek çift sayılmaz. Aynı ad ve türdeki kategoriler birleştirilir. Silinmiş/kategorisiz kayıtlar “Kategorisiz” altında görünür. Kategori seçilirse özet ve grafik yalnızca o kategoriyi kapsar. Uzun tarih aralıkları aylık/yıllık gruplara ayrılır.
 
-Üstteki **Mağaza seç** menüsünde klasörler başlangıçta kapalıdır; klasör adına tıklayarak içindeki mağazaları açabilirsiniz.
+Genel bakışta üstteki **Mağaza seç** menüsünde klasörler başlangıçta kapalıdır; klasör adına tıklayarak içindeki mağazaları açabilirsiniz.
 
-**Mağazalarım** bölümünde mağaza arayabilir, mağaza veya klasör oluşturabilirsiniz. Mağazanın **Yönet** düğmesi ad, domain, klasör ve aktif/duraklatılmış durumunu düzenler. Silme işlemi bu ekrandan ayrı onayla başlatılır. Raporlar ile Mağazalarım arasında geçiş yapmak rapor seçimlerini korur.
+**Finans raporu → Mağazalarım** bölümünde mağaza arayabilir, mağaza veya klasör oluşturabilirsiniz. Mağazanın **Yönet** düğmesi ad, domain, klasör ve aktif/duraklatılmış durumunu düzenler. Silme işlemi bu ekrandan ayrı onayla başlatılır. Raporlar ile Mağazalarım arasında geçiş yapmak rapor seçimlerini korur.
 
 ## Mağaza bazında ROAS ve ürün kârı
 
@@ -159,7 +159,7 @@ Toplam kârlılık satış hacmine göre ağırlıklıdır: **9.000 satışta %1
 
 **Göster → ROAS kazancı** ve **ROAS ve kârlılık** penceresindeki yeşil çizgi günlük ürün kârını, kesikli mavi çizgi seçili dönemin satış ağırlıklı ortalama kârlılığını gösterir. Soldaki eksen tutarı, sağdaki eksen yüzdeyi gösterir. Uzun aralıklarda kâr, ROAS grafiğiyle aynı aylık veya yıllık dönemlerde toplanır. Parçalı ödemelerde her tahsilat kendi gününe yazılır. Ürün, kargo ve paket maliyeti seçili aralıktaki ilk tahsilat gününde bir kez düşülür.
 
-**Mağazalar → Raporlar → ROAS ve kârlılık** seçili mağazaları ve rapor dönemini kullanan karşılaştırma penceresini açar. Her mağazanın kayıtlı satış ve reklam kategorileriyle ROAS, ürün kârı ve kâr marjı gösterilir. Üstte toplam satış geliri, reklam harcaması, ürün kârı ve toplam kârlılık oranı bulunur. **Toplam ROAS = toplam satış geliri / toplam reklam harcaması**, **toplam kâr marjı = toplam ürün kârı / toplam satış geliri × 100**; mağaza oranlarının ortalaması alınmaz. Farklı para birimleri ayrı gösterilir. Mağaza durumu filtresi uygulanır; kategori ve sipariş durumu filtreleri bu pencereyi etkilemez. Tüm zamanlar seçildiğinde finans kayıtlarının tarih aralığı kullanılır. Eksik maliyet veya kategori ayarı olan mağazalar belirtilir; bu mağazalar toplamdan çıkarılmaz ve tamamlanamayan sonuçlar çizgiyle gösterilir. Mağaza adına tıklayarak ilgili mağazayı açabilirsiniz.
+**Finans raporu → Raporlar → ROAS ve kârlılık** seçili mağazaları ve rapor dönemini kullanan karşılaştırma penceresini açar. Her mağazanın kayıtlı satış ve reklam kategorileriyle ROAS, ürün kârı ve kâr marjı gösterilir. Üstte toplam satış geliri, reklam harcaması, ürün kârı ve toplam kârlılık oranı bulunur. **Toplam ROAS = toplam satış geliri / toplam reklam harcaması**, **toplam kâr marjı = toplam ürün kârı / toplam satış geliri × 100**; mağaza oranlarının ortalaması alınmaz. Farklı para birimleri ayrı gösterilir. Mağaza durumu filtresi uygulanır; kategori ve sipariş durumu filtreleri bu pencereyi etkilemez. Tüm zamanlar seçildiğinde finans kayıtlarının tarih aralığı kullanılır. Eksik maliyet veya kategori ayarı olan mağazalar belirtilir; bu mağazalar toplamdan çıkarılmaz ve tamamlanamayan sonuçlar çizgiyle gösterilir. Mağaza adına tıklayarak ilgili mağazayı açabilirsiniz.
 
 **Ürünler ve stok** bölümünde her ürüne satış fiyatının yanında **alış fiyatı** girilir. Alış fiyatına kargo ve paket eklenmez. Yeni ürünlerde alış fiyatı zorunludur; eski ürünler düzenlenerek tamamlanabilir. Sıfır maliyet açıkça girilebilir, boş alış fiyatı sıfır kabul edilmez.
 
@@ -206,6 +206,6 @@ Görsel, yerleşik imagegen aracıyla onaylanan tasarım üzerinden hazırlandı
 
 ### Ofis giderleri ve tarih okları
 
-**Ofis giderleri** bölümünde ortak giderler AZN olarak eklenir ve düzenlenir. Ofis, mağaza listesine veya klasörlere eklenmez. İşlemler ve kategoriler `office:AZN` kimliğiyle mevcut koleksiyonlarda saklanır. Mağazalar → Raporlar ekranında tüm mağazalar ve tüm durumlar seçiliyken ofis giderleri AZN finans toplamına bir kez girer. Mağaza ve klasör dökümlerinde ayrı satırda görünür. Mağaza seçimi daraltıldığında, durum filtresi uygulandığında veya ROAS, ürün kârı ve satış adedi hesaplanırken ofis dahil edilmez.
+**Ofis giderleri** bölümünde ortak giderler AZN olarak eklenir ve düzenlenir. Ofis, mağaza listesine veya klasörlere eklenmez. İşlemler ve kategoriler `office:AZN` kimliğiyle mevcut koleksiyonlarda saklanır. Finans raporu → Raporlar ekranında tüm mağazalar ve tüm durumlar seçiliyken ofis giderleri AZN finans toplamına bir kez girer. Mağaza ve klasör dökümlerinde ayrı satırda görünür. Mağaza seçimi daraltıldığında, durum filtresi uygulandığında veya ROAS, ürün kârı ve satış adedi hesaplanırken ofis dahil edilmez.
 
 Genel bakış, ofis, mağaza raporları, ROAS pencereleri, siparişler ve kategori detaylarında oklar bir takvim dönemi ilerler veya geri gider. Hafta pazartesi başlar. Geçmiş dönemler tam, güncel dönem bugüne kadar gösterilir. Tarihin yanındaki Bugün, Bu hafta, Bu ay veya Bu yıl düğmesi güncel döneme döner. Özel aralık ve tüm zamanlar seçimleri sabit kalır.

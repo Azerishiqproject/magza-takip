@@ -10,7 +10,10 @@ import { StoresAnalytics } from "./stores-analytics";
 import { Field, Modal } from "./modal";
 
 type Result = { persisted: boolean };
+export type FinancePage = "reports" | "manage";
 type Props = {
+  page: FinancePage;
+  setPage: (page: FinancePage) => void;
   stores: Store[];
   products: Product[];
   folders: StoreFolder[];
@@ -25,9 +28,8 @@ type Props = {
   onDeleteFolder: (id: string) => Promise<Result>;
 };
 
-export function StoresView({ stores, products, folders, transactions, orders, categories, onSelect, onAdd, onUpdate, onDelete, onSaveFolder, onDeleteFolder }: Props) {
+export function StoresView({ page, setPage, stores, products, folders, transactions, orders, categories, onSelect, onAdd, onUpdate, onDelete, onSaveFolder, onDeleteFolder }: Props) {
   const { t, money } = useI18n();
-  const [page, setPage] = useState<"reports" | "manage">(stores.length ? "reports" : "manage");
   const [search, setSearch] = useState("");
   const [folderEditor, setFolderEditor] = useState<StoreFolder | "new" | null>(null);
   const [deletingFolder, setDeletingFolder] = useState<StoreFolder | null>(null);
@@ -56,10 +58,10 @@ export function StoresView({ stores, products, folders, transactions, orders, ca
 
   return <>
     <div className="mb-6">
-      <h2 className="text-2xl font-semibold tracking-tight">{t("Mağazalar")}</h2>
+      <h2 className="text-2xl font-semibold tracking-tight">{t("Finans raporu")}</h2>
       <p className="mt-1.5 text-sm text-muted">{t("Satışları takip edin, mağazalarınızı yönetin.")}</p>
     </div>
-    <div role="group" aria-label={t("Mağazalar görünümü")} className="mb-6 flex w-fit max-w-full gap-1 rounded-lg border border-line bg-surface-muted p-1">
+    <div role="group" aria-label={t("Finans raporu")} className="mb-6 flex w-fit max-w-full gap-1 rounded-lg border border-line bg-surface-muted p-1">
       <button type="button" aria-pressed={page === "reports"} onClick={() => setPage("reports")} className={`flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-medium transition ${page === "reports" ? "bg-success-soft text-success" : "text-muted hover:text-ink"}`}><BarChart3 size={16}/>{t("Raporlar")}</button>
       <button type="button" aria-pressed={page === "manage"} onClick={() => setPage("manage")} className={`flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-medium transition ${page === "manage" ? "bg-success-soft text-success" : "text-muted hover:text-ink"}`}><StoreIcon size={16}/>{t("Mağazalarım")}<span className="rounded-md bg-ink/5 px-1.5 py-0.5 text-[12px]">{stores.length}</span></button>
     </div>

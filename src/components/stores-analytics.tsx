@@ -34,7 +34,7 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
   const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [currency, setCurrency] = useState<Store["currency"]>(stores[0]?.currency ?? "AZN");
   const [category, setCategory] = useState("all");
-  const [metric, setMetric] = useState<ReportMetric>("sales");
+  const [metric, setMetric] = useState<ReportMetric>("flow");
   const [view, setView] = useState<ReportView>("time");
   const [salesStatus, setSalesStatus] = useState<SalesStatus>("valid");
   const [filtersOpen, setFiltersOpen] = useState(false);

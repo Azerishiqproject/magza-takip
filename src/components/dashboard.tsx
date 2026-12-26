@@ -19,7 +19,7 @@ import { usePathname } from "next/navigation";
 import { ImportCostView } from "./import-cost-view";
 import { ProductsView } from "./products-view";
 import { OrdersView } from "./orders-view";
-import { StoresView } from "./stores-view";
+import { StoresView, type FinancePage } from "./stores-view";
 import { StorePicker } from "./store-picker";
 import { ProfitabilityPanel } from "./profitability-panel";
 import { AppearanceSettings } from "./appearance-settings";
@@ -42,10 +42,12 @@ export function Dashboard() {
   const { t, shortDate } = useI18n();
   const { stores, folders, products, addProduct, updateProduct, adjustStock, categories, transactions, orders, isDemo, addStore, updateStore, deleteStore, saveFolder, deleteFolder, updateOrder, deleteOrder, addCategory, updateCategory, addTransaction, updateTransaction, addOrder, updateOrderStage, editOrderDetails, completeOrder, cancelOrder } = useFinanceData();
   const [dashboardView, showView] = useState<Exclude<View, "import-cost">>("overview");
+  const [financePage, setFinancePage] = useState<FinancePage>("reports");
   const isImportCost = usePathname() === "/import-cost";
   const view: View = isImportCost ? "import-cost" : dashboardView;
   // The menu stays on screen while the page scrolls, so a page opened from further down has to start at its top.
-  const setView = (next: View) => {
+  const setView = (next: View, page: FinancePage = "reports") => {
+    if (next === "finance") setFinancePage(stores.length ? page : "manage");
     // Keep the selected store and unsaved demo data when switching pages.
     if ((next === "import-cost") !== isImportCost) {
       window.history.pushState(null, "", next === "import-cost" ? "/import-cost" : "/");
@@ -122,10 +124,10 @@ export function Dashboard() {
       <Sidebar view={view} setView={setView} open={mobileOpen} onClose={() => setMobileOpen(false)} />
       <div className="min-w-0 max-w-full flex-1 overflow-x-clip">
         <header className="glass-surface sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-line bg-surface px-4 md:px-6">
-          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><div className="mb-0.5 lg:hidden"><BrandLogo className="w-[72px]"/></div><p className="hidden text-[12px] uppercase tracking-[.06em] text-muted lg:block">{view === "publisher" || view === "whatsapp" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : office ? t(OFFICE.name) : view === "products" ? t("Ürünler ve stok") : view === "import-cost" ? t("İthalat maliyeti") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : view === "whatsapp" ? whatsApp("WhatsApp Siparişleri") : t("Mağazalar")}</h1></div></div>
+          <div className="flex items-center gap-3"><MobileMenuButton onClick={() => setMobileOpen(true)} /><div><div className="mb-0.5 lg:hidden"><BrandLogo className="w-[72px]"/></div><p className="hidden text-[12px] uppercase tracking-[.06em] text-muted lg:block">{view === "publisher" || view === "whatsapp" ? t("Sosyal medya") : t("Mithra Finans")}</p><h1 className="text-[13px] font-semibold">{view === "overview" ? t("Genel bakış") : office ? t(OFFICE.name) : view === "products" ? t("Ürünler ve stok") : view === "import-cost" ? t("İthalat maliyeti") : view === "orders" ? t("Siparişler") : view === "transactions" ? t("İşlemler") : view === "categories" ? t("Kategoriler") : view === "settings" ? t("Ayarlar") : view === "publisher" ? "Brand Publisher" : view === "whatsapp" ? whatsApp("WhatsApp Siparişleri") : t("Finans raporu")}</h1></div></div>
           <div className="flex items-center gap-2">
             {isDemo && <span className="hidden rounded-full border border-line-strong bg-success-soft px-2.5 py-1 text-[12px] font-semibold text-success sm:block">{t("DEMO VERİSİ")}</span>}
-            {!office && view !== "publisher" && view !== "whatsapp" && !isImportCost && <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("stores"); }}/>}
+            {!office && view !== "finance" && view !== "publisher" && view !== "whatsapp" && !isImportCost && <StorePicker stores={stores} folders={folders} activeStore={activeStore} open={storePicker} onToggle={() => setStorePicker(!storePicker)} onClose={() => setStorePicker(false)} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setChartDetail(null); setModal(null); setStorePicker(false); }} onAdd={() => { setStorePicker(false); setModal("store"); }} onManage={() => { setStorePicker(false); setView("finance", "manage"); }}/>}
 
           </div>
         </header>
@@ -139,12 +141,12 @@ export function Dashboard() {
           {activeStore && view === "orders" && <OrdersView stores={stores} costProducts={products} products={products.filter((item) => item.storeId === activeStore.id)} onProducts={() => setView("products")} key={activeStore.id} store={activeStore} orders={orders.filter((item) => item.storeId === activeStore.id)} onAdd={addOrder} onStage={updateOrderStage} onEdit={editOrderDetails} onUpdate={updateOrder} onDelete={deleteOrder} onComplete={completeOrder} onCancel={cancelOrder} />}
           {activeStore && view === "transactions" && <TransactionsView transactions={transactions.filter((item) => item.storeId === activeStore.id)} categories={storeCategories} store={activeStore} onAdd={() => openTransaction("income")} onEdit={editTransaction} />}
           {activeStore && view === "categories" && <CategoriesView categories={storeCategories} transactions={transactions} store={activeStore} onAdd={() => { setEditingCategory(null); setModal("category"); }} onEdit={(category) => { setEditingCategory(category); setModal("category"); }} onSelect={(category) => setSelectedCategoryId(category.id)} />}
-          {view === "stores" && <StoresView products={products} stores={stores} folders={folders} orders={orders} categories={categories} transactions={transactions} onUpdate={updateStore} onDelete={deleteStore} onSaveFolder={saveFolder} onDeleteFolder={deleteFolder} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setView("overview"); }} onAdd={() => setModal("store")} />}
+          {view === "finance" && <StoresView page={financePage} setPage={setFinancePage} products={products} stores={stores} folders={folders} orders={orders} categories={categories} transactions={transactions} onUpdate={updateStore} onDelete={deleteStore} onSaveFolder={saveFolder} onDeleteFolder={deleteFolder} onSelect={(id) => { setActiveStoreId(id); setSelectedCategoryId(null); setView("overview"); }} onAdd={() => setModal("store")} />}
           <UploadNotices />
           {view === "settings" && <AppearanceSettings/>}
           {view === "publisher" && <BrandPublisherView />}
           {view === "whatsapp" && <WhatsAppView />}
-          {!activeStore && !office && !isImportCost && view !== "stores" && view !== "settings" && view !== "publisher" && view !== "whatsapp" && <div className="panel rounded-xl p-10 text-center"><h2 className="text-[18px] font-semibold">{t("Henüz mağaza yok")}</h2><p className="mt-2 text-[12px] text-muted">{t("Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.")}</p><button onClick={() => setModal("store")} className="mt-5 rounded-lg bg-accent px-4 py-3 text-[12px] font-bold text-on-accent">{t("Mağaza oluştur")}</button></div>}
+          {!activeStore && !office && !isImportCost && view !== "finance" && view !== "settings" && view !== "publisher" && view !== "whatsapp" && <div className="panel rounded-xl p-10 text-center"><h2 className="text-[18px] font-semibold">{t("Henüz mağaza yok")}</h2><p className="mt-2 text-[12px] text-muted">{t("Sipariş ve finans takibine başlamak için ilk mağazanızı oluşturun.")}</p><button onClick={() => setModal("store")} className="mt-5 rounded-lg bg-accent px-4 py-3 text-[12px] font-bold text-on-accent">{t("Mağaza oluştur")}</button></div>}
         </div>
       </div>
 
