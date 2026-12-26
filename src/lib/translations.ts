@@ -1,5 +1,8 @@
 // Turkish source messages map to Azerbaijani, English and Russian.
 export const TRANSLATIONS: Record<string, readonly [string, string, string]> = {
+  "Ofis giderlerini dahil et": ["Ofis xərclərini daxil et", "Include office expenses", "Учитывать офисные расходы"],
+  "Ofis giderleri hariç.": ["Ofis xərcləri daxil deyil.", "Office expenses excluded.", "Офисные расходы не учтены."],
+  "Bu seçimde ofis gideri yok.": ["Bu seçimdə ofis xərci yoxdur.", "No office expenses match this selection.", "По этому выбору офисных расходов нет."],
   "Ofis giderleri": ["Ofis xərcləri", "Office expenses", "Офисные расходы"],
   "Ofis gideri ekle": ["Ofis xərci əlavə et", "Add office expense", "Добавить офисный расход"],
   "Örn. İnternet faturası": ["Məs. İnternet ödənişi", "e.g. Internet bill", "Например, оплата интернета"],

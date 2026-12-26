@@ -11,11 +11,12 @@ type Props = {
   folders: StoreFolder[];
   selectedIds: string[];
   onChange: (ids: string[]) => void;
+  office?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
   triggerLabel?: string;
   fitToField?: boolean;
 };
 
-export function ReportStoreSelect({ stores, folders, selectedIds, onChange, triggerLabel, fitToField = false }: Props) {
+export function ReportStoreSelect({ stores, folders, selectedIds, onChange, office, triggerLabel, fitToField = false }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -65,6 +66,10 @@ export function ReportStoreSelect({ stores, folders, selectedIds, onChange, trig
         <div className="relative"><Search size={15} className="pointer-events-none absolute left-3 top-3 text-muted"/><input ref={searchInput} aria-label={t("Rapor mağazalarında ara")} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("Mağaza veya klasör ara...")} className="input !pl-9 text-xs"/></div>
         <div className="mt-2 flex flex-wrap justify-between gap-2"><button type="button" onClick={() => onChange(stores.map((store) => store.id))} className="min-h-9 rounded-lg px-2 text-xs text-success hover:bg-ink/5">{t("Tüm mağazaları seç")}</button><button type="button" onClick={() => onChange([])} className="min-h-9 rounded-lg px-2 text-xs text-muted hover:bg-ink/5">{t("Seçimi temizle")}</button></div>
       </div>
+      {office && <label className={`flex min-h-11 items-center gap-2.5 border-b border-line bg-surface-muted px-[18px] py-2 text-xs font-semibold ${office.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
+        <input type="checkbox" className="size-4 shrink-0 accent-accent" disabled={office.disabled} checked={office.checked} onChange={event => office.onChange(event.target.checked)}/>
+        {t("Ofis giderlerini dahil et")}
+      </label>}
       <div className="max-h-[40dvh] overflow-y-auto p-2">{groups.map((group) => {
         const count = group.stores.filter((store) => selected.has(store.id)).length;
         const partial = count > 0 && count < group.stores.length;

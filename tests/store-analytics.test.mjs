@@ -314,3 +314,23 @@ test("office expenses reconcile once in the combined report and never change a s
   assert.equal(all(option.key)[0].expense, 11.37);
   assert.equal(all(option.key)[0].count, 1);
 });
+
+test("a filtered store selection can opt into the full office expense once without allocating it", () => {
+  const { OFFICE } = loaded.exports;
+  const selected = stores.slice(0, 2);
+  const cat = { id: "costs", storeId: OFFICE.id, type: "expense", name: "Ofis Giderleri" };
+  const cost = transaction("shared", OFFICE.id, "expense", 20.75, cat.id);
+  const build = (label, key) => buildStoreReports(selected, [...categories, cat], [...transactions, cost], range, key, folders, label)[0];
+  const without = build();
+  const withOffice = build(OFFICE.name);
+  assert.equal(withOffice.storeCount, 2);
+  assert.equal(withOffice.income, without.income);
+  assert.equal(withOffice.expense, without.expense + cost.amount);
+  assert.equal(withOffice.profit, without.profit - cost.amount);
+  assert.deepEqual(withOffice.byStore.filter(row => row.id !== OFFICE.id), without.byStore);
+  assert.deepEqual(withOffice.byFolder.filter(row => row.id !== OFFICE.id), without.byFolder);
+  assert.equal(withOffice.timeline[0].expense, without.timeline[0].expense + cost.amount);
+  const adsKey = JSON.stringify(["expense", "reklam"]);
+  assert.deepEqual(build(OFFICE.name, adsKey), build(undefined, adsKey));
+  assert.deepEqual(build(), without);
+});

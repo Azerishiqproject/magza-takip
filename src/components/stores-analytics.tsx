@@ -28,12 +28,13 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
   const { t, reportMoney } = useI18n();
   const [status, setStatus] = useState<StatusScope>("all");
   const [included, setIncluded] = useState<string[] | null>(null);
+  const [officeChoice, setOfficeChoice] = useState<boolean | null>(null);
   const navigation = usePeriod<ReportPeriod>("month");
   const { period, setPeriod, offset } = navigation;
   const [customStart, setCustomStart] = useState(() => format(subDays(new Date(), 30), "yyyy-MM-dd"));
   const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [currency, setCurrency] = useState<Store["currency"]>(stores[0]?.currency ?? "AZN");
-  const [category, setCategory] = useState("all");
+  const [categoryFilter, setCategory] = useState("all");
   const [metric, setMetric] = useState<ReportMetric>("flow");
   const [view, setView] = useState<ReportView>("time");
   const [salesStatus, setSalesStatus] = useState<SalesStatus>("valid");
@@ -46,9 +47,15 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
   const showProfitability = profitabilityOpen || isRoas;
   const scoped = useMemo(() => scopedReportStores(stores, folders, "all", status), [stores, folders, status]);
   const selected = useMemo(() => scoped.filter((store) => included === null || included.includes(store.id)), [scoped, included]);
-  const includeOffice = status === "all" && included === null && stores.some(store => store.currency === OFFICE.currency);
+  // Keep the original defaults until the user explicitly includes or excludes shared expenses.
+  const canIncludeOffice = selected.some(store => store.currency === OFFICE.currency);
+  const includeOffice = canIncludeOffice && (officeChoice ?? (status === "all" && included === null));
   const officeLabel = includeOffice ? t(OFFICE.name) : undefined;
   const categoryOptions = useMemo(() => reportCategoryOptions(includeOffice ? [...stores, OFFICE] : stores, categories, transactions), [stores, categories, transactions, includeOffice]);
+  // A previously selected office-only category should not leave an empty report when unchecking office.
+  const officeCategories = useMemo(() => reportCategoryOptions([OFFICE], categories, transactions), [categories, transactions]);
+  const category = !includeOffice && officeCategories.some(item => item.key === categoryFilter) &&
+    !categoryOptions.some(item => item.key === categoryFilter) ? "all" : categoryFilter;
   const selectedIds = useMemo(() => new Set(selected.map((store) => store.id)), [selected]);
   const profitabilityRange = useMemo(() => getReportRange(period, customStart, customEnd, transactions.filter((item) => selectedIds.has(item.storeId)), new Date(), offset), [period, customStart, customEnd, transactions, selectedIds, offset]);
   const profitabilityReports = useMemo(() => showProfitability ? buildStoresProfitability(selected, stores, categories, transactions, orders, products, profitabilityRange) : [], [showProfitability, selected, stores, categories, transactions, orders, products, profitabilityRange]);
@@ -84,7 +91,12 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
       <div className="flex flex-wrap gap-2"><button type="button" aria-haspopup="dialog" disabled={!scoped.length || Boolean(profitabilityRange.error)} onClick={() => setProfitabilityOpen(true)} className="flex min-h-10 items-center gap-2 rounded-lg border border-success/25 bg-success-soft px-3 text-xs font-semibold text-success hover:bg-success-soft disabled:cursor-not-allowed disabled:opacity-40"><Target size={15}/>{t("ROAS ve kârlılık")}</button><button type="button" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(!filtersOpen)} className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition ${filtersOpen || activeFilters.length ? "border-success/25 bg-success-soft text-success" : "border-line text-muted hover:bg-ink/5"}`}><SlidersHorizontal size={15}/>{t("Filtreler")}{activeFilters.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-md bg-success-soft px-1 text-[12px]">{activeFilters.length}</span>}</button></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
-      <ReportStoreSelect stores={stores} folders={folders} selectedIds={includedIds} onChange={(ids) => setIncluded(ids.length === stores.length ? null : ids)}/>
+      <ReportStoreSelect stores={stores} folders={folders} selectedIds={includedIds}
+        onChange={ids => {
+          setIncluded(ids.length === stores.length ? null : ids);
+          if (!ids.length) setOfficeChoice(null);
+        }}
+        office={isSales || isRoas ? undefined : { checked: includeOffice, disabled: !canIncludeOffice, onChange: setOfficeChoice }}/>
       <Field label={t("Dönem")}><select aria-label={t("Rapor dönemi")} className="input" value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)}><option value="day">{t(period === "day" && offset ? "Gün" : "Bugün")}</option><option value="week">{t(period === "week" && offset ? "Hafta" : "Bu hafta")}</option><option value="month">{t(period === "month" && offset ? "Ay" : "Bu ay")}</option><option value="year">{t(period === "year" && offset ? "Yıl" : "Bu yıl")}</option><option value="all">{t("Tüm zamanlar")}</option><option value="custom">{t("Özel tarih aralığı")}</option></select></Field>
       <Field label={t("Göster")}><select aria-label={t("Grafik metriği")} className="input" value={metric} onChange={(event) => { const next = event.target.value as ReportMetric; setMetric(next); if (next === "flow" || (next === "sales" && view === "categories")) setView("time"); }}>{METRICS.map((item) => <option key={item.id} value={item.id}>{t(item.label)}</option>)}</select></Field>
     </div>
@@ -118,8 +130,10 @@ export function StoresAnalytics({ stores, folders, categories, transactions, ord
           <ReportMetricCard label={t("Gider")} value={reportMoney(report.expense, report.currency)} color="var(--danger)"/>
           <ReportMetricCard label={category === "all" ? t("Kâr / zarar") : t("Kategori net sonucu")} value={reportMoney(report.profit, report.currency)} color={report.profit < 0 ? "var(--danger)" : "var(--info)"}/>
         </div>
-        {officePoint && <p className="mt-3 text-xs text-muted">
-          {t("Toplam gidere {0} ofis gideri dahildir.", [reportMoney(officePoint.expense, report.currency)])}
+        {report.currency === OFFICE.currency && <p className="mt-3 text-xs text-muted" aria-live="polite">
+          {officePoint ? t("Toplam gidere {0} ofis gideri dahildir.", [reportMoney(officePoint.expense, report.currency)])
+            : !includeOffice ? t("Ofis giderleri hariç.")
+            : t("Bu seçimde ofis gideri yok.")}
         </p>}
         <div className="mt-5"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">{view === "time" ? metric === "flow" ? t("Gelir ve gider akışı") : metric === "all" ? t("Gelir, gider ve kâr") : t("{0} akışı", [t(METRICS.find((item) => item.id === metric)?.label ?? "")]) : view === "stores" ? t("Mağaza karşılaştırması") : view === "folders" ? t("Klasör karşılaştırması") : t("Kategori karşılaştırması")}</h4><span className="text-xs text-muted">{report.currency}{view === "time" ? ` · ${report.granularity === "year" ? t("Yıllık") : report.granularity === "month" ? t("Aylık") : t("Günlük")}` : ""}</span></div>
           {metric === "flow" && view === "time" && <p className="mb-3 text-xs text-muted">{t("Detaylar için yeşil gelir veya kırmızı gider noktasına tıklayın.")}</p>}
